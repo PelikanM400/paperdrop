@@ -125,7 +125,7 @@ class PipxFixture(unittest.TestCase):
         self.python = self.bin / 'python'
         self.python.write_text('#!/bin/sh\nexit 99\n')
         self.python.chmod(0o700)
-        self.site = self.prefix / 'lib' / 'python3.9' / 'site-packages'
+        self.site = self.prefix / 'lib' / 'python3.14' / 'site-packages'
         self.module = self.site / 'paperdrop' / 'upgrade.py'
         self.module.parent.mkdir(parents=True)
         self.module.write_text('')
@@ -303,6 +303,9 @@ class UpgradeFlowTests(PipxFixture):
         p = patch('paperdrop.upgrade._run_command', side_effect=run, create=True)
         p.start()
         self.addCleanup(p.stop)
+        compatibility = patch('paperdrop.upgrade.runtime_issue', return_value=None)
+        compatibility.start()
+        self.addCleanup(compatibility.stop)
 
     def test_installs_hash_pinned_official_url_then_checks_new_interpreter(self):
         config = self.root / 'config.json'
@@ -389,6 +392,13 @@ class UpgradeFlowTests(PipxFixture):
         self.assertEqual(self.downloads, [])
         self.assertEqual(self.calls, [])
 
+    def test_incompatible_runtime_is_rejected_before_network_or_install(self):
+        with patch('paperdrop.upgrade.runtime_issue', return_value='Pillow is too old.'):
+            with self.assertRaisesRegex(self.u.UpgradeError, 'Pillow is too old'):
+                self.u.upgrade_software()
+        self.assertEqual(self.downloads, [])
+        self.assertEqual(self.calls, [])
+
 
 class ProcessTests(unittest.TestCase):
     def setUp(self):
@@ -445,12 +455,18 @@ class IsolatedIntegrationTests(unittest.TestCase):
                         'import sysconfig; print(sysconfig.get_path("purelib"))'], text=True).strip())
             package = site / 'paperdrop'
             package.mkdir()
+            pillow_package = site / 'PIL'
+            pillow_package.mkdir()
+            (pillow_package / '__init__.py').write_text("__version__ = '13.0.0'\n")
             # Install the real modules used by this slice, including its package-
             # local ownership helper. Copying upgrade.py alone is not a package.
-            for module in ('upgrade.py', 'distribution.py'):
+            for module in ('upgrade.py', 'distribution.py', 'compatibility.py'):
                 (package / module).write_bytes(Path(u.__file__).with_name(module).read_bytes())
             dist = site / ('paperdrop-' + u.__version__ + '.dist-info')
             dist.mkdir()
+            (site / 'Pillow-13.0.0.dist-info').mkdir()
+            (site / 'Pillow-13.0.0.dist-info' / 'METADATA').write_text(
+                'Metadata-Version: 2.1\nName: Pillow\nVersion: 13.0.0\n')
             (prefix / 'pipx_metadata.json').write_text(json.dumps({
                 'pipx_metadata_version': '0.5', 'main_package': {'package': 'paperdrop', 'suffix': ''}}))
             bindir = root / 'bin'

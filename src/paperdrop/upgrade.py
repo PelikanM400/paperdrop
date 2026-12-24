@@ -25,6 +25,7 @@ import urllib.request
 import http.client
 
 from . import __version__
+from .compatibility import installed_pillow_version, runtime_issue
 from .distribution import homebrew_opt_prefix
 
 
@@ -340,6 +341,9 @@ def upgrade_software():
                            '`brew upgrade pelikanm400/tap/paperdrop`; '
                            'configuration and services are unchanged.')
     installation = _installation()
+    issue = runtime_issue(sys.version_info, installed_pillow_version())
+    if issue:
+        raise UpgradeError(issue)
     data = _download(RELEASES_URL, MAX_RELEASE_BYTES, 'json')
     try:
         releases = json.loads(data)

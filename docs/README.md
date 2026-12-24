@@ -16,17 +16,31 @@ README 只保留安装入口和四个常用命令；环境准备、原生组件�
 
 ## pipx alternative / pipx 备用安装
 
-With Python 3.9+ and pipx available:
+For a new install, use a supported interpreter:
 
 ```bash
-pipx install https://github.com/PelikanM400/paperdrop/releases/download/v0.3.4/paperdrop-0.3.4-py3-none-any.whl
+pipx install --python python3.11 https://github.com/PelikanM400/paperdrop/releases/download/v0.3.5/paperdrop-0.3.5-py3-none-any.whl
 pipx ensurepath
 ```
 
-Open a new terminal and run `paperdrop install`. macOS pipx users still need the
-native helper; follow the macOS guide. To replace an existing older pipx installation,
-use `pipx install --force` with that wheel URL. Do not use pipx to overwrite a Brew
-installation. If remaining on pipx 0.3.0+, `paperdrop upgrade` is the normal path.
+For an existing pipx installation, `pipx install --force --python` does not replace
+the interpreter already used by that environment. Rebuild the existing environment
+first, then install the new wheel (which resolves Pillow 13.0.0+):
+
+```bash
+pipx reinstall paperdrop --python python3.11
+pipx install --force --python python3.11 https://github.com/PelikanM400/paperdrop/releases/download/v0.3.5/paperdrop-0.3.5-py3-none-any.whl
+```
+
+`pipx reinstall` keeps the same environment name/path and does not change
+PaperDrop's configuration or schedule; it reinstalls the currently installed
+PaperDrop version with Python 3.11. The following command replaces that version
+with 0.3.5. If `python3.11` is not found, install Python 3.11 or newer first and
+use its actual executable name/path. The old `paperdrop upgrade` command may stop
+before checking releases when its current Python/Pillow is below the security
+floor, so use the manual sequence above. Do not use pipx to overwrite a Brew
+installation. The Homebrew tap still points to 0.3.4; 0.3.5 is not available through
+Homebrew until the tap is updated separately.
 
 ## First-time configuration
 

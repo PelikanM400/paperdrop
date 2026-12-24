@@ -352,7 +352,35 @@ class CliTests(unittest.TestCase):
         self.assertIn('Pillow (image verification)', names)
         self.assertIn('cache directory writable', names)
         self.assertTrue(all(row['ok'] for row in rows if row['check'] == 'cache directory writable'))
-        self.assertIn(code, (0, 1))
+
+    def test_old_pillow_blocks_operations_but_doctor_explains_why(self):
+        from unittest.mock import patch
+        from paperdrop.cli import main
+        errors = io.StringIO()
+        with patch('paperdrop.cli.installed_pillow_version', return_value='12.3.0'), \
+             redirect_stderr(errors):
+            code = main(['update'])
+        self.assertEqual(code, 1)
+        self.assertIn('Pillow 13.0.0 or newer', errors.getvalue())
+        self.assertFalse(self.config_path.exists())
+        output = io.StringIO()
+        with patch('paperdrop.cli.installed_pillow_version', return_value='12.3.0'), \
+             redirect_stdout(output):
+            code = main(['doctor', '--json'])
+        rows = {row['check']: row for row in json.loads(output.getvalue())}
+        self.assertEqual(code, 1)
+        self.assertFalse(rows['Pillow (image verification)']['ok'])
+
+    def test_status_remains_available_on_an_old_pillow_installation(self):
+        from unittest.mock import patch
+        from paperdrop.cli import main
+        errors = io.StringIO()
+        with patch('paperdrop.cli.installed_pillow_version', return_value='12.3.0'), \
+             redirect_stderr(errors):
+            code = main(['status'])
+        self.assertEqual(code, 2)
+        self.assertIn('No configuration file', errors.getvalue())
+        self.assertNotIn('requires Pillow', errors.getvalue())
 
     def test_help_is_shown_when_no_command_is_given(self):
         out = io.StringIO()

@@ -28,8 +28,14 @@ installations on PATH without following the migration guide.
   xcode-select --install
   swiftc --version
   ```
-- Python 3.9 or newer with `Pillow` (macOS ships Python 3 with the Command Line
-  Tools).
+- Python 3.11 or newer. PaperDrop requires Pillow 13.0.0 or newer; pip installs
+  the compatible Pillow into its isolated environment. The Command Line Tools
+  Python may be older. Check the interpreter you will actually use:
+  ```bash
+  python3.11 --version
+  ```
+  For a pipx install or reinstall, pass `--python python3.11` as shown in the
+  [pipx guide](README.md#pipx-alternative--pipx-备用安装).
 - A graphical session. PaperDrop sets the wallpaper through AppKit, which needs
   your logged-in desktop session — a plain SSH shell is not enough.
 
@@ -40,7 +46,7 @@ From a checkout:
 ```bash
 git clone https://github.com/PelikanM400/paperdrop.git
 cd paperdrop
-python3 -m venv .venv
+python3.11 -m venv .venv
 .venv/bin/pip install -e .
 .venv/bin/paperdrop --version
 ```

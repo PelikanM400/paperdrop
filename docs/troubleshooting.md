@@ -150,10 +150,10 @@ is normally already on `PATH`; if it is not found either, use
 
 ## macOS: only Python 3.9 is available (the Command Line Tools build)
 
-That is enough — no need to install another Python. PaperDrop supports Python
-3.9+, and on 3.9 pip automatically selects the last compatible Pillow (11.3.x)
-instead of the newest one. This combination is tested: the full suite and a
-real end-to-end run pass on 3.9.
+Python 3.9 is no longer supported by PaperDrop 0.3.5. Install Python 3.11 or
+newer, then reinstall PaperDrop with the updated interpreter. The bundled
+Command Line Tools Python does not need to be removed; install a supported Python
+alongside it and ensure `pipx` uses that interpreter. See the macOS install guide.
 
 ## macOS: nothing happens at the scheduled time
 

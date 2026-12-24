@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "paperdrop"
-version = "0.3.4"
+version = "0.3.5"
 description = "A small daily wallpaper client for macOS and Linux (Xfce): fetch one image from a public source, verify it, cache it, apply it."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 license = { file = "LICENSE" }
 authors = [{ name = "PelikanM400" }]
 keywords = ["wallpaper", "desktop", "macos", "xfce", "rss", "manifest"]
@@ -20,7 +20,7 @@ classifiers = [
   "Programming Language :: Python :: 3",
   "Topic :: Desktop Environment",
 ]
-dependencies = ["Pillow>=10"]
+dependencies = ["Pillow>=13.0.0"]
 
 [project.urls]
 Homepage = "https://github.com/PelikanM400/paperdrop"

@@ -239,7 +239,8 @@ class PipxCompatibilityTests(pipx_tests.PipxFixture):
                     patch.object(distribution, '__file__', str(self.module.with_name('distribution.py'))), \
                     patch.dict(os.environ, {'HOMEBREW_PREFIX': '/opt/homebrew'}), \
                     patch.object(self.u, '_download', return_value=b'[]') as download, \
-                    patch.object(self.u, '_run_command') as run:
+                    patch.object(self.u, '_run_command') as run, \
+                    patch('paperdrop.upgrade.runtime_issue', return_value=None):
                 self.assertEqual(self.u.upgrade_software(), {
                     'ok': True, 'changed': False, 'version': self.u.__version__,
                     'python': str(self.python)})

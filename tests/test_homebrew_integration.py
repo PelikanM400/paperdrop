@@ -74,6 +74,8 @@ class HomebrewKegIntegrationTests(unittest.TestCase):
             if path.name == 'PIL' or path.name.lower() in ('pillow.libs', 'pillow.dylibs'):
                 shutil.copytree(path, site / path.name,
                                 ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+            elif path.name.lower().startswith('pillow-') and path.name.endswith('.dist-info'):
+                shutil.copytree(path, site / path.name)
         bindir = keg / 'bin'
         bindir.mkdir()
         helper = bindir / 'xfconf-query'

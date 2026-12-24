@@ -8,8 +8,6 @@ from __future__ import annotations
 import io
 import warnings
 
-from PIL import Image
-
 from .errors import VerificationError
 from .util import is_hex64, sha256_hex
 
@@ -37,6 +35,10 @@ def check_bytes(data, expected_sha256=None, expected_size=None):
 def check_image(data, expected_width=None, expected_height=None, min_width=0, min_height=0,
                 max_pixels=100000000):
     """Fully decode the image and check dimensions. Returns (width, height, format)."""
+    try:
+        from PIL import Image
+    except ImportError:
+        raise VerificationError('Pillow is required for image decoding.') from None
     try:
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', Image.DecompressionBombWarning)

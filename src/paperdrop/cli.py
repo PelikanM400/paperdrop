@@ -15,6 +15,7 @@ import sys
 import threading
 
 from . import __version__
+from .compatibility import installed_pillow_version, pillow_version_tuple, runtime_issue
 from .config import ENV_CONFIG, ConfigError, example_config, load_config, validate
 from .errors import BusyError, PaperDropError
 from .journal import build_logger
@@ -161,6 +162,15 @@ def main(argv=None):
     if args.command is None:
         parser.print_help()
         return 0
+
+    # Keep diagnosis and non-image maintenance usable on older environments.
+    # Commands that fetch, inspect or apply images fail closed; `upgrade` has its
+    # own pre-network check so users get the reinstall instruction.
+    if command not in {'doctor', 'status', 'pause', 'resume', 'uninstall', 'upgrade'}:
+        issue = runtime_issue(sys.version_info, installed_pillow_version())
+        if issue:
+            print('paperdrop: ' + issue, file=sys.stderr)
+            return 1
 
     build_logger(None, console=True, verbose=args.verbose)  # until we know the log path
 
@@ -414,13 +424,14 @@ def _doctor(args):
     rows = []
     rows.append(('configuration', config_error is None,
                  str(config_file) if config_error is None else config_error))
-    rows.append(('python', sys.version_info >= (3, 9), sys.version.split()[0]))
-    try:
-        import PIL
-        rows.append(('Pillow (image verification)', True, 'Pillow %s' % PIL.__version__))
-    except ImportError:
-        rows.append(('Pillow (image verification)', False,
-                     'not installed: pip install Pillow (verification is required)'))
+    rows.append(('python', tuple(sys.version_info[:2]) >= (3, 11),
+                 '%s (requires >=3.11)' % sys.version.split()[0]))
+    pillow_version = installed_pillow_version()
+    pillow_tuple = pillow_version_tuple(pillow_version)
+    rows.append(('Pillow (image verification)',
+                 pillow_tuple is not None and pillow_tuple >= (13, 0, 0),
+                 ('Pillow %s (requires >=13.0.0)' % pillow_version)
+                 if pillow_version else 'not installed (requires Pillow >=13.0.0)'))
     try:
         platform = detect_platform(config)
         rows.append(('desktop platform', True, platform.name))

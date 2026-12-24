@@ -13,18 +13,22 @@
   ```bash
   xfconf-query -c xfce4-desktop -l -v | head
   ```
-- Python 3.9+ with `Pillow`. On Mint:
+- Python 3.11+ with `python3.11` available, and `Pillow 13.0.0+`. Use a virtual
+  environment so PaperDrop installs the required Pillow version instead of
+  relying on Mint's system package. If `python3.11 --version` is unavailable,
+  install a supported CPython from your distribution's trusted package source first.
+  Install venv support with:
   ```bash
-  sudo apt install python3-venv python3-pil
+  sudo apt install python3-venv
   ```
-  (or use a venv and `pip install Pillow`).
+  Then create a venv with a supported Python and install PaperDrop as below.
 
 ## 1. Install the Python package
 
 ```bash
 git clone https://github.com/PelikanM400/paperdrop.git
 cd paperdrop
-python3 -m venv .venv
+python3.11 -m venv .venv
 .venv/bin/pip install -e .
 .venv/bin/paperdrop --version
 ```

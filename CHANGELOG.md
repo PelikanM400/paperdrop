@@ -4,6 +4,25 @@ All notable changes to PaperDrop are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions use
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.5] — 2026-12-24
+
+Still a pre-release. The minimum runtime is Python 3.11 and Pillow 13.0.0.
+Older or unverifiable Pillow installations stop before PaperDrop handles remote
+images; `doctor` remains available and explains the requirement. Existing
+configuration and scheduled jobs are preserved. pipx users should reinstall this
+release with a supported Python so pip installs the required Pillow. The Homebrew
+tap still points to 0.3.4; 0.3.5 is not available through Homebrew until the tap is
+updated separately.
+
+### Security
+- Require Pillow 13.0.0+ and Python 3.11+ before operational commands, and check
+  the same requirements before the pipx self-upgrader contacts the release feed.
+  Read the version from the actual `PIL` module used by the decoder, not only its
+  installed distribution metadata; import the decoder lazily so `doctor` can
+  diagnose a missing Pillow installation.
+- Keep `doctor` available on unsupported environments so users can identify the
+  missing or outdated runtime component.
+
 ## [0.3.4] — 2026-11-17
 
 Still a pre-release. The owner approved the editorial HTML preview; the

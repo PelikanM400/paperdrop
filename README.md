@@ -19,6 +19,9 @@ Nothing is enabled before you confirm. The macOS helper is built during Brew ins
 See the [Homebrew guide](docs/homebrew.md) for requirements, migration and removal;
 [pipx and other setup methods](docs/README.md) remain available.
 
+The Homebrew tap still points to 0.3.4; PaperDrop 0.3.5 is not available through
+Homebrew until the tap is updated separately.
+
 ## Everyday commands
 
 | Command | Purpose |
@@ -60,6 +63,8 @@ brew install pelikanm400/tap/paperdrop
 
 然后在桌面终端运行 `paperdrop install` 打开设置页。选择图源和时间，检查后点击应用，才会启用每日更换；确认前不自动启用。macOS 原生组件在 Brew 安装时编译，无需另行手动构建。
 环境准备、旧安装迁移和卸载见 [Homebrew 指南](docs/homebrew.md)；[pipx 等安装方式](docs/README.md)继续保留。
+
+当前 Homebrew tap 仍指向 0.3.4；tap 单独更新前，Homebrew 暂时无法安装 PaperDrop 0.3.5。
 
 ## 常用命令
 
