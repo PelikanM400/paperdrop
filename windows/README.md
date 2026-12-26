@@ -30,9 +30,9 @@
 
 ## Windows 11 acceptance / 真机验收
 
-Windows installer CI has verified the v0.3.6 candidate on the Windows Server runner, including installation, reinstallation, the task lifecycle and uninstallation; see the [specific run](https://github.com/PelikanM400/paperdrop/actions/runs/51917361948/tree/532f629da49c71151028a4bb60058ce8018d17b4). The older manual-preview build does not verify this release. The following checks on an interactive Windows 11 x64 PC remain pending, including a real daily trigger and a visible desktop change. CI on a Windows Server runner does not establish these results or policy compatibility.
+Windows installer CI has verified the v0.3.6 candidate on the Windows Server runner, including installation, reinstallation, the task lifecycle and uninstallation. The older manual-preview build does not verify this release. The following checks on an interactive Windows 11 x64 PC remain pending, including a real daily trigger and a visible desktop change. CI on a Windows Server runner does not establish these results or policy compatibility.
 
-v0.3.6 候选已在 Windows Server 运行器通过安装、重装、定时任务生命周期和卸载验证，见[本次运行记录](https://github.com/PelikanM400/paperdrop/actions/runs/51917361948/tree/532f629da49c71151028a4bb60058ce8018d17b4)。旧手动预览的构建不能验证这版。以下 Windows 11 x64 真机项目仍待同事检查，包括到点自动触发及桌面实际显示。Windows Server 运行器的 CI 也不能代替这些结果或证明符合组织策略。
+v0.3.6 候选已在 Windows Server 运行器通过安装、重装、定时任务生命周期和卸载验证。旧手动预览的构建不能验证这版。以下 Windows 11 x64 真机项目仍待同事检查，包括到点自动触发及桌面实际显示。Windows Server 运行器的 CI 也不能代替这些结果或证明符合组织策略。
 
 - Open Settings from Start. Confirm that install/upgrade neither changes the desktop nor enables a task. Confirm a manual change and inspect the desktop. / 从「开始」打开设置，检查安装或升级不换图、不启用定时；确认一次手动换图，再观察桌面。
 - Confirm a daily schedule and wait for it to fire. Miss a run while signed out, then test same-account sign-in before and after the configured time; check that the task does not wake the PC. / 确认定时并等待到点自动触发；测试错过一次后设置时间前后的同账户登录，确认任务不会唤醒电脑。
