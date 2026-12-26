@@ -115,7 +115,7 @@ class PipxFixture(unittest.TestCase):
     def setUp(self):
         from paperdrop import upgrade as u
         self.u = u
-        scratch = Path(os.environ.get('TMPDIR', '/opt/data/profiles/dedalus/cache/scratch'))
+        scratch = Path(os.environ.get('TMPDIR', str(Path.home())))
         self.directory = tempfile.TemporaryDirectory(prefix='paperdrop-upgrade-', dir=str(scratch))
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
@@ -430,7 +430,7 @@ class ProcessTests(unittest.TestCase):
                 self.command('import time; time.sleep(5)', timeout=0.1, capture=capture)
 
     def test_timeout_kills_descendants_not_only_pipx_parent(self):
-        scratch = Path(os.environ.get('TMPDIR', '/opt/data/profiles/dedalus/cache/scratch'))
+        scratch = Path(os.environ.get('TMPDIR', str(Path.home())))
         with tempfile.TemporaryDirectory(prefix='paperdrop-process-', dir=str(scratch)) as directory:
             marker = Path(directory) / 'must-not-exist'
             child = 'import time,pathlib; time.sleep(0.5); pathlib.Path(%r).write_text("late install")' % str(marker)
@@ -445,7 +445,7 @@ class IsolatedIntegrationTests(unittest.TestCase):
     """Real loopback HTTP + real venv/probe + explicit fake pipx, never host pipx."""
     def test_real_pipeline_success_failure_noop_and_user_files_unchanged(self):
         from paperdrop import upgrade as u
-        scratch = Path(os.environ.get('TMPDIR', '/opt/data/profiles/dedalus/cache/scratch'))
+        scratch = Path(os.environ.get('TMPDIR', str(Path.home())))
         with tempfile.TemporaryDirectory(prefix='paperdrop-integration-', dir=str(scratch)) as directory:
             root = Path(directory)
             prefix = root / 'pipx' / 'venvs' / 'paperdrop'

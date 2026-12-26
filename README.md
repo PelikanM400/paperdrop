@@ -9,7 +9,7 @@ PaperDrop downloads, verifies and applies the image for you. No account or API k
 
 ### Windows 11 x64 (v0.3.6 pre-release)
 
-Download [PaperDrop-Setup-win-x64.exe](https://github.com/PelikanM400/paperdrop/releases/download/v0.3.6/PaperDrop-Setup-win-x64.exe) from the [v0.3.6 GitHub pre-release](https://github.com/PelikanM400/paperdrop/releases/tag/v0.3.6), run it, then open PaperDrop from the Start menu. No separate Python installation or command line is needed.
+Download [PaperDrop-Setup-win-x64.exe](https://github.com/PelikanM400/paperdrop/releases/download/v0.3.6/PaperDrop-Setup-win-x64.exe) from the [v0.3.6 GitHub pre-release](https://github.com/PelikanM400/paperdrop/releases/tag/v0.3.6), run it, then open **PaperDrop Preview** from the Start menu. No separate Python installation or command line is needed.
 
 Installing does not change your wallpaper or enable a schedule. Use Settings to change it manually, or choose a daily time and confirm to enable automatic changes. You still need to choose a time and confirm after upgrading from the manual preview. If a run was missed, the same account can get a catch-up check at sign-in, no earlier than the configured time; it does not wake the PC. You can change the time or pause and resume; a pause survives restart. Uninstall removes PaperDrop's task for your account, keeps your settings and does not restore the previous wallpaper.
 
@@ -69,7 +69,7 @@ PaperDrop includes no wallpaper images; remote image rights remain with their ow
 
 ### Windows 11 x64（v0.3.6 预发布版）
 
-从 [GitHub v0.3.6 预发布页](https://github.com/PelikanM400/paperdrop/releases/tag/v0.3.6)下载 [PaperDrop-Setup-win-x64.exe](https://github.com/PelikanM400/paperdrop/releases/download/v0.3.6/PaperDrop-Setup-win-x64.exe)，双击安装，再从「开始」菜单打开 PaperDrop。不用另装 Python，也不用命令行。
+从 [GitHub v0.3.6 预发布页](https://github.com/PelikanM400/paperdrop/releases/tag/v0.3.6)下载 [PaperDrop-Setup-win-x64.exe](https://github.com/PelikanM400/paperdrop/releases/download/v0.3.6/PaperDrop-Setup-win-x64.exe)，双击安装，再从「开始」菜单打开 **PaperDrop Preview**。不用另装 Python，也不用命令行。
 
 安装不会更换壁纸或启用定时。可在设置页手动换图，也可选择每日时间并确认启用自动换图；从仅支持手动换图的预览版升级后，仍须选时间并确认。错过时，同一账户登录可补检，不早于设置的时间，也不唤醒电脑。时间可调整，定时可暂停或恢复；暂停后重启仍停。卸载会移除此账户的 PaperDrop 定时任务，保留配置，不恢复旧壁纸。
 
