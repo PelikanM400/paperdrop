@@ -305,3 +305,37 @@ class EntryTests(unittest.TestCase):
             self.assertEqual(self.entry.main([]), 1)
             self.assertIn('could not bind', notify.call_args.args[0])
             self.assertTrue(notify.call_args.kwargs['error'])
+
+    def test_scheduler_smoke_failure_is_noninteractive_and_does_not_publish_private_paths(self):
+        from paperdrop.platforms import windows_scheduler
+
+        with mock.patch.object(self.entry, '_require_windows'), \
+                mock.patch.object(windows_scheduler, 'smoke', side_effect=OSError('private test identity or path')), \
+                mock.patch.object(self.entry, '_notify') as notify:
+            self.assertEqual(self.entry.main(['--schedule-smoke-report', str(self.report)]), 1)
+            self.assertEqual(self.entry.main(['--schedule-smoke-report', 'relative.json']), 2)
+            self.assertEqual(self.entry.main(['--schedule-smoke-report']), 2)
+            notify.assert_not_called()
+        payload = json.loads(self.report.read_text(encoding='utf-8'))
+        self.assertEqual(set(payload), {'ok', 'registered', 'executed', 'pause_verified', 'resume_verified',
+                                        'removed', 'error'})
+        self.assertFalse(any(payload[key] for key in payload if key != 'error'))
+        self.assertNotIn('private', payload['error'])
+
+    def test_noninteractive_commands_do_not_open_settings_or_wallpaper_on_remove(self):
+        from paperdrop.platforms import windows_runtime
+
+        with mock.patch.object(self.entry, '_require_windows') as os_check, \
+                mock.patch.object(self.entry, '_notify') as notify, mock.patch.object(ui, 'serve') as serve, \
+                mock.patch.object(windows_runtime, 'remove_schedule', return_value=0) as remove, \
+                mock.patch.object(windows_runtime, 'scheduled_run', return_value=1) as run:
+            self.assertEqual(self.entry.main(['--remove-schedule']), 0)
+            os_check.assert_called_once_with(smoke=True)
+            remove.assert_called_once_with()
+            run.assert_not_called()
+            self.assertEqual(self.entry.main(['--scheduled-run', 'extra']), 2)
+            self.assertEqual(self.entry.main(['--scheduled-run']), 1)
+            self.assertEqual(os_check.call_args, mock.call(smoke=False))
+            run.assert_called_once_with()
+            notify.assert_not_called()
+            serve.assert_not_called()

@@ -27,7 +27,6 @@ import hmac
 import http.client
 import http.server
 import json
-import logging
 import os
 import pathlib
 import secrets
@@ -129,7 +128,7 @@ def _read_state(paths):
         return {}
 
 
-def page_html(token=None, *, manual_only=False, packaged_only=False):
+def page_html(token=None, *, manual_only=False, windows_schedule=False, packaged_only=False):
     """Return the packaged page, or a validated development override."""
     presets = json.dumps(PRESETS, ensure_ascii=False)
     html = PAGE
@@ -143,8 +142,9 @@ def page_html(token=None, *, manual_only=False, packaged_only=False):
             pass
     active_token = token or getattr(Handler, 'token', '') or ''
     font_url = '/assets/fonts/source-han-sans-cn.woff2?t=' + urllib.parse.quote(active_token, safe='')
+    ui_mode = 'windows' if windows_schedule else ('windows-preview' if manual_only else 'standard')
     return (html.replace('__PRESETS__', presets)
-            .replace('__PAPERDROP_UI_MODE__', 'windows-preview' if manual_only else 'standard')
+            .replace('__PAPERDROP_UI_MODE__', ui_mode)
             .replace('__PAPERDROP_FONT_URL__', font_url)
             .replace('__PAPERDROP_SERIF_FONT_URL__',
                      '/assets/fonts/noto-serif-sc.woff2?t=' + urllib.parse.quote(active_token, safe=''))
@@ -186,7 +186,7 @@ def _ui_config(config_path):
     return json.loads(path.read_text(encoding='utf-8')), path, False
 
 
-def status_payload(config_path, *, manual_only=False):
+def status_payload(config_path, *, manual_only=False, windows_schedule=False):
     raw, resolved, onboarding = _ui_config(config_path)
     config = validate(raw)
     paths = Paths.from_config(config, config_file=resolved)
@@ -205,7 +205,22 @@ def status_payload(config_path, *, manual_only=False):
         'platform': platform,
         'log_file': str(paths.log_file),
     }
-    if manual_only:
+    if windows_schedule:
+        from .platforms import windows_runtime, windows_scheduler
+
+        try:
+            if pathlib.Path(resolved).resolve() != windows_scheduler.installed_config().resolve():
+                raise windows_scheduler.ScheduleError('Automatic changes require the default Windows settings file.')
+            task = windows_scheduler.production_scheduler().status()
+        except (OSError, windows_scheduler.ScheduleError) as error:
+            task = {'kind': 'unavailable', 'error': str(error)}
+        task['last_attempt'] = windows_runtime.last_diagnostic()
+        result.update(platform='Windows', windows_task=task, schedule_state={
+            'missing': '未启用', 'enabled': '已启用', 'paused': '已暂停',
+            'unavailable': '无法读取或验证',
+        }[task['kind']])
+        result['schedule'] = {'daily_time': task.get('daily_time', schedule['daily_time'])}
+    elif manual_only:
         result.pop('schedule')
         result.update(platform='Windows Preview', schedule_state='不支持（仅手动）', manual_only=True)
     else:
@@ -595,34 +610,12 @@ def log_tail(paths, lines):
 
 def _run_windows_update(config_path, confirmed_source):
     """One manual run in-process: a frozen sys.executable isn't a Python CLI."""
-    from .compatibility import installed_pillow_version, runtime_issue
     from .errors import PaperDropError
-    from .journal import build_logger
-    from .lock import FileLock
-    from .pipeline import run_once
-    from .platforms import detect_platform
+    from .platforms.windows_runtime import run_wallpaper
 
     try:
-        issue = runtime_issue(sys.version_info, installed_pillow_version())
-        if issue:
-            raise PaperDropError(issue)
-        config, resolved = load_config(config_path)
-        if config['source']['url'] != confirmed_source:
-            raise PaperDropError('已保存的图源已变化，请刷新设置并重新确认。')
-        if config['source']['mode'] != 'manifest':
-            raise PaperDropError('Windows 预览的设置页只支持经过 SHA-256 校验的清单图源。')
-        paths = Paths.from_config(config, config_file=resolved)
-        with FileLock(paths.lock_file):
-            logger = build_logger(paths.log_file, max_bytes=config['log']['max_bytes'],
-                                  keep=config['log']['keep'], console=False,
-                                  logger=logging.Logger('paperdrop.windows'))
-            try:
-                result = run_once(config, paths, detect_platform(config), force=True, logger=logger)
-                ok = result.ok and result.applied
-                logger.log(logging.INFO if ok else logging.ERROR, '%s: %s', result.outcome, result.detail)
-            finally:
-                for handler in logger.handlers:
-                    handler.close()
+        result = run_wallpaper(config_path, manual=True, confirmed_source=confirmed_source)
+        ok = result.ok and result.applied
         return {'ok': ok, 'output': '\n'.join([result.detail, *result.warnings]),
                 'summary': 'Windows 已确认壁纸路径，请在桌面检查显示效果。' if ok else '未能确认壁纸更新。'}
     except (OSError, PaperDropError) as error:
@@ -634,6 +627,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     token: str | None = None
     config_path = pathlib.Path('.')
     manual_only = False
+    windows_schedule = False
     read_only = False
 
     def _host_ok(self):
@@ -705,7 +699,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             if parsed.path == '/':
                 return self._send(200, page_html(self.token, manual_only=self.manual_only,
-                                                 packaged_only=self.manual_only or self.read_only),
+                                                 windows_schedule=self.windows_schedule,
+                                                 packaged_only=self.manual_only or self.windows_schedule or self.read_only),
                                   'text/html; charset=utf-8')
             if parsed.path == '/assets/fonts/source-han-sans-cn.woff2':
                 return self._send(200, FONT_PATH.read_bytes(), 'font/woff2')
@@ -714,7 +709,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.read_only:
                 return self._send(404, {'error': 'not found'})
             if parsed.path == '/api/status':
-                return self._send(200, status_payload(self.config_path, manual_only=self.manual_only))
+                return self._send(200, status_payload(self.config_path, manual_only=self.manual_only,
+                                                      windows_schedule=self.windows_schedule))
             if parsed.path == '/api/log':
                 if _ui_config(self.config_path)[2]:
                     return self._send(200, {'text': '', 'empty': True})
@@ -738,7 +734,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         if self.read_only:
             return self._send(405, {'error': 'read-only preflight'})
-        if self.manual_only and parsed.path == '/api/schedule':
+        if self.manual_only and not self.windows_schedule and parsed.path == '/api/schedule':
             return self._send(501, {'error': 'Windows 预览仅支持手动更新，不支持定时任务。'})
         try:
             length = min(int(self.headers.get('Content-Length') or 0), MAX_BODY)
@@ -746,7 +742,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except (ValueError, TypeError) as error:
             return self._send(400, {'error': 'bad json: %s' % error})
         try:
-            if self.manual_only and parsed.path in ('/api/apply', '/api/run', '/api/exit'):
+            if self.windows_schedule and parsed.path == '/api/schedule':
+                return self._windows_action(parsed.path, body)
+            if (self.manual_only or self.windows_schedule) and parsed.path in ('/api/apply', '/api/run', '/api/exit'):
                 return self._windows_action(parsed.path, body)
             if parsed.path in ('/api/run', '/api/schedule'):
                 _, _, onboarding = _ui_config(self.config_path)
@@ -755,11 +753,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if parsed.path == '/api/check-preview':
                 return self._send(200, check_preview(self.config_path, str(body.get('daily_time') or ''),
                                                     str(body.get('source_url') or ''),
-                                                    manual_only=self.manual_only))
+                                                    manual_only=self.manual_only or self.windows_schedule))
             if parsed.path == '/api/preview':
                 return self._send(200, preview_changes(self.config_path, str(body.get('daily_time') or ''),
                                                        str(body.get('source_url') or ''),
-                                                       manual_only=self.manual_only))
+                                                       manual_only=self.manual_only or self.windows_schedule))
             if parsed.path == '/api/check':
                 config, _ = load_config(self.config_path)
                 url = str(body.get('source_url') or '')
@@ -807,11 +805,41 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 result = apply_changes(self.config_path, None, str(body.get('source_url') or ''),
                                        create_only=body.get('onboarding') is True, manual_only=True)
                 return self._send(200, result)
+            if path == '/api/schedule':
+                return self._windows_schedule(body)
             if _ui_config(self.config_path)[2] or body.get('confirm') is not True:
                 return self._send(400, {'error': '请先保存已检查的配置，再确认手动换壁纸。'})
             return self._send(200, _run_windows_update(self.config_path, body.get('source_url')))
         finally:
             self.server.preview_action.release()
+
+    def _windows_schedule(self, body):
+        from .errors import BusyError
+        from .platforms import windows_scheduler
+
+        action = body.get('action')
+        if action not in ('enable', 'set_time', 'pause', 'resume') or body.get('confirm') is not True:
+            raise ValueError('请选择并明确确认定时任务操作。 / Confirm the scheduling action.')
+        # A different localhost service is not the origin of the settings page.
+        origin = self.headers.get('Origin')
+        if origin and origin != 'http://' + self.headers['Host']:
+            return self._send(403, {'error': 'cross-origin scheduling request refused'})
+        if pathlib.Path(self.config_path).resolve() != windows_scheduler.installed_config().resolve():
+            raise ValueError('Automatic changes require the default Windows settings file.')
+        try:
+            with windows_scheduler.schedule_lock():
+                if action in ('enable', 'resume'):
+                    raw, _, onboarding = _ui_config(self.config_path)
+                    source = validate(raw)['source']
+                    if (onboarding or source['mode'] != 'manifest' or source['url'] != body.get('source_url')):
+                        raise ValueError('请先保存已检查的清单图源，刷新并重新确认。 / Save a checked manifest first.')
+                if action == 'set_time' and not isinstance(body.get('expected_time'), str):
+                    raise ValueError('Refresh settings to read the current task time before editing.')
+                task = windows_scheduler.production_scheduler().change(
+                    action, daily_time=body.get('daily_time'), expected_time=body.get('expected_time'))
+        except BusyError:
+            return self._send(409, {'error': '正在修改定时任务，请刷新后重试。 / A schedule change is in progress.'})
+        return self._send(200, {'ok': True, 'task': task})
 
     def log_message(self, format, *args):
         # The request line carries ?t=<token>; never let the token reach a terminal log.
@@ -840,10 +868,10 @@ def _serve_path(config_path):
     return raw.resolve()
 
 
-def make_server(config_path, port, *, manual_only=False, read_only=False):
+def make_server(config_path, port, *, manual_only=False, windows_schedule=False, read_only=False):
     token = secrets.token_urlsafe(16)
     handler = type('SettingsHandler', (Handler,), dict(token=token, config_path=config_path,
-                   manual_only=manual_only, read_only=read_only))
+                   manual_only=manual_only, windows_schedule=windows_schedule, read_only=read_only))
     server = socketserver.ThreadingTCPServer(('127.0.0.1', port), handler)
     server.daemon_threads = True
     server.preview_action = threading.Lock()
@@ -854,12 +882,14 @@ def make_server(config_path, port, *, manual_only=False, read_only=False):
 def serve(config_path=None, port=8765, open_browser=True):
     config_path = _serve_path(config_path) if config_path else default_config_file()
     _, _, onboarding = _ui_config(config_path)  # fail fast on invalid/occupied targets
-    manual_only = sys.platform == 'win32'
+    windows = sys.platform == 'win32'
+    windows_schedule = windows and bool(getattr(sys, 'frozen', False))
     try:
-        server, url = make_server(config_path, port, manual_only=manual_only)
+        server, url = make_server(config_path, port, manual_only=windows and not windows_schedule,
+                                  windows_schedule=windows_schedule)
     except OSError as error:
         raise SystemExit('paperdrop: cannot bind 127.0.0.1:%d — %s' % (port, error))
-    if manual_only:
+    if windows:
         try:
             if open_browser:
                 if not webbrowser.open(url):

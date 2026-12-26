@@ -1,4 +1,4 @@
-"""Manual Windows 11 wallpaper control through IDesktopWallpaper (Unicode COM)."""
+"""Windows 11 wallpaper control through IDesktopWallpaper (Unicode COM)."""
 from __future__ import annotations
 
 import ctypes as ct
@@ -18,7 +18,7 @@ IID_DESKTOP_WALLPAPER = 'B92B56A9-8B55-4E14-9A89-0199BBB6F93B'
 HRESULT = ct.c_int32
 COINIT_APARTMENTTHREADED = 2
 CLSCTX_LOCAL = 0x1 | 0x4  # CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER
-MANUAL_ONLY = 'PaperDrop Windows Preview does not support scheduling, watching, or self-upgrade.'
+MANUAL_ONLY = 'Use the installed PaperDrop settings page for Windows scheduling. No watcher or self-upgrade.'
 
 
 class _Guid(ct.Structure):
@@ -103,7 +103,7 @@ class Windows(Platform):
         if not path.is_file():
             raise PlatformError('Wallpaper must be a local image file: %s' % path)
         if path.suffix.lower() not in {'.jpg', '.jpeg', '.png', '.bmp'}:
-            raise PlatformError('Windows Preview accepts JPEG, PNG or BMP wallpaper images.')
+            raise PlatformError('Windows accepts JPEG, PNG or BMP wallpaper images.')
         self.desktop.set_wallpaper(str(path))
         return ['Windows desktop']
 

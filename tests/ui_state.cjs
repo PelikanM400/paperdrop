@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-function setup(onboarding = false, manual = false) {
+function setup(onboarding = false, mode = 'standard') {
   const html = fs.readFileSync(process.env.PAPERDROP_UI_HTML || path.join(__dirname, '../src/paperdrop/assets/ui.html'), 'utf8');
   class Element {
     constructor(tag, attrs = '') {
@@ -39,9 +39,11 @@ function setup(onboarding = false, manual = false) {
   const requests = [];
   const status = {onboarding, version: 'test', config_path: '/fixture/config.json', platform: 'test',
     source: {url: 'https://fixture.invalid/a.json'}, schedule: {daily_time: '07:35'}, schedule_state: '已启用'};
-  if (manual) delete status.schedule;
+  if (mode === true) mode = 'windows-preview';
+  if (mode === 'windows-preview') delete status.schedule;
+  if (mode === 'windows') Object.assign(status, {windows_task: {kind: 'missing'}, schedule_state: '未启用'});
   const documentElement = new Element('html');
-  if (manual) documentElement.dataset.uiMode = 'windows-preview';
+  documentElement.dataset.uiMode = mode;
   const sandbox = {URLSearchParams, location: {search: '?t=test'}, confirm: () => true,
     setTimeout: () => 0, localStorage: {getItem: () => null, setItem() {}},
     document: {documentElement, getElementById: id => ids[id],
@@ -294,4 +296,78 @@ test('Windows preview saves without scheduling and confirms manual update separa
   ui.requests.at(-1).respond({...ui.status, onboarding: false});
   await updating;
   assert.match(ui.ids['result-body'].innerHTML, /class="bad".*Windows rejected/);
+});
+
+test('Windows schedule requires separate confirmed enable after successful source save', async () => {
+  const ui = setup(true, 'windows');
+  assert.equal(ui.ids['win-enable'].disabled, true);
+  const before = ui.requests.length;
+  await ui.run(`$('win-enable').onclick()`);
+  assert.equal(ui.requests.length, before);
+  assert.match(ui.ids['win-task-state'].textContent, /未启用/);
+  const check = beginCheck(ui);
+  assert.deepEqual(JSON.parse(check.request.options.body), {source_url: ui.status.source.url});
+  check.request.respond({...firstCheck, needs_install: false});
+  await check.done;
+  const saving = ui.run(`$('apply').onclick()`);
+  const save = ui.requests.at(-1);
+  assert.match(save.url, /^\/api\/apply/);
+  assert.deepEqual(JSON.parse(save.options.body), {source_url: ui.status.source.url, onboarding: true});
+  save.respond({ok: true});
+  await new Promise(setImmediate);
+  ui.requests.at(-1).respond({...ui.status, onboarding: false});
+  await saving;
+  assert.equal(ui.ids['win-enable'].disabled, false);
+  assert.equal(ui.requests.filter(req => /^\/api\/(run|schedule)/.test(req.url)).length, 0);
+  ui.run(`confirm=()=>false`);
+  const declined = ui.requests.length;
+  await ui.run(`$('win-enable').onclick()`);
+  assert.equal(ui.requests.length, declined);
+  ui.run(`confirm=()=>true;$('time').value='08:45'`);
+  const enabling = ui.run(`$('win-enable').onclick()`);
+  assert.deepEqual(JSON.parse(ui.requests.at(-1).options.body), {action: 'enable', confirm: true, daily_time: '08:45',
+    source_url: ui.status.source.url});
+  ui.requests.at(-1).respond({ok: true});
+  await new Promise(setImmediate);
+  ui.requests.at(-1).respond({...ui.status, onboarding: false, schedule: {daily_time: '08:45'},
+    windows_task: {kind: 'enabled', next_run: '2030-01-02T08:45:00'}});
+  await enabling;
+  assert.match(ui.ids['win-task-state'].textContent, /已启用.*2030-01-02 08:45:00/);
+  assert.equal(ui.ids['win-enable'].hidden, true);
+  assert.equal(ui.ids.pause.disabled, false);
+  assert.equal(ui.ids.resume.disabled, true);
+});
+
+test('Windows displays persistent pause after an independent time edit', async () => {
+  const ui = setup(false, 'windows');
+  const paused = {...ui.status, schedule: {daily_time: '09:13'}, windows_task: {kind: 'paused'}};
+  ui.run(`renderStatus(${JSON.stringify(paused)})`);
+  assert.match(ui.ids['win-task-state'].textContent, /已暂停/);
+  assert.equal(ui.ids.resume.disabled, false);
+  assert.equal(ui.ids.pause.disabled, true);
+  assert.equal(ui.ids.update.disabled, false, 'manual update remains independent');
+  ui.run(`$('time').value='11:20';$('time').dispatch('input')`);
+  const editing = ui.run(`$('win-set-time').onclick()`);
+  const posted = ui.requests.at(-1);
+  assert.match(posted.url, /^\/api\/schedule/);
+  assert.deepEqual(JSON.parse(posted.options.body), {action: 'set_time', confirm: true, daily_time: '11:20',
+    expected_time: '09:13'});
+  posted.respond({ok: true});
+  await new Promise(setImmediate);
+  ui.requests.at(-1).respond({...paused, schedule: {daily_time: '11:20'}});
+  await editing;
+  assert.equal(ui.ids.time.value, '11:20');
+  assert.match(ui.ids['win-task-state'].textContent, /已暂停/);
+  assert.equal(ui.ids.resume.disabled, false);
+  assert.equal(ui.ids.pause.disabled, true);
+});
+
+test('Windows shows unverified scheduler state without disabling manual use', async () => {
+  const ui = setup(false, 'windows');
+  ui.run(`renderStatus(${JSON.stringify({...ui.status, windows_task: {kind: 'unavailable', error: 'Access denied'}})})`);
+  assert.match(ui.ids['win-task-state'].textContent, /无法读取或验证.*Access denied/);
+  assert.equal(ui.ids.update.disabled, false);
+  const before = ui.requests.length;
+  for (const id of ['win-enable', 'win-set-time', 'pause', 'resume']) await ui.run(`$('${id}').onclick()`);
+  assert.equal(ui.requests.length, before);
 });

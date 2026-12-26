@@ -1,4 +1,4 @@
-"""Windowed PyInstaller entry point for the manual Windows Preview."""
+"""Windowed PyInstaller entry point for Windows settings and scheduled work."""
 from __future__ import annotations
 
 import ctypes
@@ -13,7 +13,7 @@ import threading
 import urllib.parse
 from pathlib import Path
 
-NAME = 'PaperDrop Windows Preview'
+NAME = 'PaperDrop for Windows'
 
 
 def _notify(message, *, error=False):
@@ -30,11 +30,11 @@ def _notify(message, *, error=False):
 
 def _require_windows(*, smoke=False):
     if sys.platform != 'win32':
-        raise RuntimeError('This preview requires Windows 11 x64.')
+        raise RuntimeError('PaperDrop requires Windows 11 x64.')
     version = sys.getwindowsversion()
     if (platform.machine().upper() not in ('AMD64', 'X86_64') or struct.calcsize('P') != 8
             or (not smoke and (version.build < 22000 or version.product_type != 1))):
-        raise RuntimeError('This preview requires Windows 11 x64.')
+        raise RuntimeError('PaperDrop requires Windows 11 x64.')
     return version
 
 
@@ -54,7 +54,7 @@ def _check_assets():
 
     # The same HTTP handler as the real UI, with all mutation and config routes
     # disabled. Direct http.client (no proxy, no external/network source access).
-    server, url = make_server(None, 0, manual_only=True, read_only=True)
+    server, url = make_server(None, 0, windows_schedule=True, read_only=True)
     target = urllib.parse.urlsplit(url)
     with server:
         thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': 0.05}, daemon=True)
@@ -74,8 +74,8 @@ def _check_assets():
                 raise RuntimeError('The loopback UI did not reject missing-token or invalid-Host requests.')
             status, headers, html = get('/')
             if (status != 200 or not headers.get('Content-Security-Policy')
-                    or b'data-ui-mode="windows-preview"' not in html or b'__PRESETS__' in html):
-                raise RuntimeError('Could not read the protected Windows Preview settings page.')
+                    or b'data-ui-mode="windows"' not in html or b'__PRESETS__' in html):
+                raise RuntimeError('Could not read the protected Windows settings page.')
             assets = {'ui.html': len(html)}
             for font in ('source-han-sans-cn.woff2', 'noto-serif-sc.woff2'):
                 path = '/assets/fonts/' + font
@@ -123,6 +123,10 @@ def _smoke_report(path):
         report['ok'] = True
     except Exception as error:
         report['error'] = '%s: %s' % (type(error).__name__, error)
+    return _publish_report(path, report)
+
+
+def _publish_report(path, report):
     temp = None
     try:
         with tempfile.NamedTemporaryFile('w', dir=path.parent, prefix='.paperdrop-smoke-',
@@ -144,17 +148,67 @@ def _smoke_report(path):
     return 0 if report['ok'] else 1
 
 
+def _schedule_smoke_report(path):
+    from paperdrop.platforms.windows_scheduler import smoke, smoke_error
+
+    if not path.is_absolute():
+        return 2
+    fields = ('registered', 'executed', 'pause_verified', 'resume_verified', 'removed')
+    report = dict.fromkeys(('ok', *fields), False)
+    try:
+        _require_windows(smoke=True)
+    except RuntimeError as error:
+        report['error'] = str(error)
+    else:
+        try:
+            smoke(report, path.parent)
+            report['ok'] = all(report[key] for key in fields)
+        except Exception as error:
+            # No private paths, task XML, account names, or platform stderr in CI.
+            report['error'] = smoke_error(error)
+    return _publish_report(path, report)
+
+
+def _noninteractive(args):
+    from paperdrop.platforms import windows_runtime, windows_scheduler
+
+    mode = args[0]
+    if mode == '--schedule-smoke-report':
+        return _schedule_smoke_report(Path(args[1])) if len(args) == 2 else 2
+    if mode == windows_scheduler.SMOKE_CHILD:
+        if len(args) != 3:
+            return 2
+        try:
+            _require_windows(smoke=True)
+            return windows_scheduler.smoke_child(Path(args[1]), args[2])
+        except Exception:
+            return 1  # Scheduler/parent verifies the exit code and receipt.
+    if len(args) != 1:
+        return 2
+    operation = 'remove' if mode == '--remove-schedule' else 'run'
+    try:
+        _require_windows(smoke=operation == 'remove')  # support Windows Server CI cleanup
+    except Exception as error:
+        if sys.platform == 'win32':
+            windows_runtime.record_diagnostic(operation, 'failed', str(error))
+        return 1
+    return windows_runtime.remove_schedule() if operation == 'remove' else windows_runtime.scheduled_run()
+
+
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     if len(args) == 2 and args[0] == '--smoke-report':
         return _smoke_report(Path(args[1]))
+    if args and args[0] in {'--schedule-smoke-report', '--schedule-smoke-child', '--scheduled-run', '--remove-schedule'}:
+        return _noninteractive(args)
     try:
         if args == ['--version']:
             from paperdrop import __version__
             _notify('%s %s' % (NAME, __version__))
             return 0
         if args:
-            raise ValueError('Usage: launch without arguments, or use --version or --smoke-report ABSOLUTE_PATH.')
+            raise ValueError('Usage: launch without arguments, or use --version, --remove-schedule, '
+                             '--smoke-report ABSOLUTE_PATH or --schedule-smoke-report ABSOLUTE_PATH.')
         _require_windows()
         _pillow_version()
         from paperdrop.ui import serve
