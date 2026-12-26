@@ -1,0 +1,46 @@
+name: Windows EXE preview
+
+on:
+  push:
+    branches: [windows-exe-preview]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64-preview:
+    if: github.ref == 'refs/heads/windows-exe-preview'
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - name: Check out the preview source
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Windows x64 CPython
+        uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548 # v6.1.0
+        with:
+          python-version: '3.14.11'
+          architecture: x64
+      - name: Build Windows x64 preview installer
+        shell: pwsh
+        run: ./windows/Build-Preview.ps1
+      - name: Test silent install, installed EXE and uninstall
+        shell: pwsh
+        run: ./windows/Test-PreviewInstaller.ps1
+      - name: Upload verified preview installer
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: paperdrop-windows-exe-preview
+          path: |
+            dist/windows-preview/PaperDrop-Setup-Preview-win-x64.exe
+            dist/windows-preview/SHA256SUMS
+            dist/windows-preview/build-info.json
+            dist/windows-preview/verification.json
+            dist/windows-preview/smoke-report.json
+            dist/windows-preview/install.log
+            dist/windows-preview/uninstall.log
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
