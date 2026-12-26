@@ -135,7 +135,7 @@ try {
         sourceCommit = $commit
         sourceDirty = ($changes.Count -gt 0)
         packageVersion = $appVersion
-        previewVersion = "$appVersion-windows-preview"
+        installerVersion = $appVersion
         python = $pythonVersion
         pillow = $pillowVersion
         pyinstaller = $versions[2]
@@ -144,6 +144,7 @@ try {
         windowsBuild = $script:WindowsBuild
         installer = $script:PreviewSetupName
         installerSha256 = $installerHash
+        installerSigned = $false
     })
     Write-Host "Installer and build metadata: $output"
     if (-not $KeepBuild) { Remove-Item -LiteralPath $work -Recurse -Force }

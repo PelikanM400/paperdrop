@@ -23,24 +23,34 @@ jobs:
         with:
           python-version: '3.14.11'
           architecture: x64
-      - name: Build Windows x64 preview installer
+      - name: Build unsigned Windows x64 installer
         shell: pwsh
         run: ./windows/Build-Preview.ps1
-      - name: Test silent install, installed EXE and uninstall
+      - name: Test unattended install, reinstall, Task Scheduler and uninstall
         shell: pwsh
         run: ./windows/Test-PreviewInstaller.ps1
-      - name: Upload verified preview installer
+      - name: Upload verified installer and Windows evidence
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: paperdrop-windows-exe-preview
           path: |
-            dist/windows-preview/PaperDrop-Setup-Preview-win-x64.exe
+            dist/windows-preview/PaperDrop-Setup-win-x64.exe
             dist/windows-preview/SHA256SUMS
             dist/windows-preview/build-info.json
             dist/windows-preview/verification.json
             dist/windows-preview/smoke-report.json
-            dist/windows-preview/install.log
-            dist/windows-preview/uninstall.log
+            dist/windows-preview/schedule-smoke-report.json
+            dist/windows-preview/*.log
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
+      - name: Upload verification diagnostics only on failure
+        if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: paperdrop-windows-exe-preview-diagnostics
+          path: |
+            dist/windows-preview/*.log
+            dist/windows-preview/*.json
+          if-no-files-found: ignore
+          retention-days: 14
