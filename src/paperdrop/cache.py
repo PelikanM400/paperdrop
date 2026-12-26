@@ -105,7 +105,12 @@ class Cache:
         try:
             atomic_write(staged, data, mode=0o600)
             # Never replace an existing image URL, even when roles change.
-            os.link(str(staged), str(final))
+            if os.name == 'nt':
+                # Windows rename (unlike POSIX rename) is no-clobber and also
+                # works on filesystems without hard links.
+                os.rename(staged, final)
+            else:
+                os.link(str(staged), str(final))
         except BaseException:
             try:
                 staged.unlink(missing_ok=True)

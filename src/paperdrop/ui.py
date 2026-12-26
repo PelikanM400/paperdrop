@@ -27,6 +27,7 @@ import hmac
 import http.client
 import http.server
 import json
+import logging
 import os
 import pathlib
 import secrets
@@ -123,16 +124,16 @@ def _run_cli(config_path, *args, timeout=300):
 
 def _read_state(paths):
     try:
-        return json.loads(paths.state_file.read_text())
+        return json.loads(paths.state_file.read_text(encoding='utf-8'))
     except (OSError, ValueError):
         return {}
 
 
-def page_html(token=None):
+def page_html(token=None, *, manual_only=False, packaged_only=False):
     """Return the packaged page, or a validated development override."""
     presets = json.dumps(PRESETS, ensure_ascii=False)
     html = PAGE
-    override = os.environ.get(PAGE_OVERRIDE_ENV)
+    override = None if packaged_only else os.environ.get(PAGE_OVERRIDE_ENV)
     if override:
         try:
             path = pathlib.Path(override).expanduser()
@@ -143,6 +144,7 @@ def page_html(token=None):
     active_token = token or getattr(Handler, 'token', '') or ''
     font_url = '/assets/fonts/source-han-sans-cn.woff2?t=' + urllib.parse.quote(active_token, safe='')
     return (html.replace('__PRESETS__', presets)
+            .replace('__PAPERDROP_UI_MODE__', 'windows-preview' if manual_only else 'standard')
             .replace('__PAPERDROP_FONT_URL__', font_url)
             .replace('__PAPERDROP_SERIF_FONT_URL__',
                      '/assets/fonts/noto-serif-sc.woff2?t=' + urllib.parse.quote(active_token, safe=''))
@@ -184,13 +186,13 @@ def _ui_config(config_path):
     return json.loads(path.read_text(encoding='utf-8')), path, False
 
 
-def status_payload(config_path):
+def status_payload(config_path, *, manual_only=False):
     raw, resolved, onboarding = _ui_config(config_path)
     config = validate(raw)
     paths = Paths.from_config(config, config_file=resolved)
     schedule, source = config['schedule'], config['source']
     platform = 'macOS' if sys.platform == 'darwin' else ('linux' if sys.platform.startswith('linux') else sys.platform)
-    return {
+    result = {
         'version': __version__,
         'config_path': str(resolved),
         'source': {'mode': source['mode'], 'url': source['url'],
@@ -199,11 +201,16 @@ def status_payload(config_path):
                      'catch_up_interval_minutes': schedule['catch_up_interval_minutes'],
                      'screen_poll_seconds': schedule['screen_poll_seconds']},
         'onboarding': onboarding,
-        'schedule_state': '尚未配置' if onboarding else _schedule_state(config),
         'state': {} if onboarding else _read_state(paths),
         'platform': platform,
         'log_file': str(paths.log_file),
     }
+    if manual_only:
+        result.pop('schedule')
+        result.update(platform='Windows Preview', schedule_state='不支持（仅手动）', manual_only=True)
+    else:
+        result['schedule_state'] = '尚未配置' if onboarding else _schedule_state(config)
+    return result
 
 
 def _fetch_source(source_url, allow_http, budget=None):
@@ -329,7 +336,7 @@ def _validate(candidate):
         pathlib.Path(handle.name).unlink(missing_ok=True)
 
 
-def _prepare(config_path, daily_time, source_url, verdict=None):
+def _prepare(config_path, daily_time, source_url, verdict=None, *, manual_only=False):
     """Work out the exact configuration that would be written, without writing it."""
     raw, _, onboarding = _ui_config(config_path)
     current_time = raw.get('schedule', {}).get('daily_time')
@@ -338,11 +345,13 @@ def _prepare(config_path, daily_time, source_url, verdict=None):
     allow_http = bool(raw.get('http', {}).get('allow_http'))
 
     candidate = json.loads(json.dumps(raw))
-    candidate.setdefault('schedule', {})['daily_time'] = daily_time
+    if not manual_only:
+        candidate.setdefault('schedule', {})['daily_time'] = daily_time
     candidate.setdefault('source', {})['url'] = source_url
 
     messages, ok = [], True
-    if onboarding or source_url != current_url:
+    if (onboarding or source_url != current_url
+            or (manual_only and current_source.get('mode', 'manifest') != 'manifest')):
         if verdict is None or verdict.get('url') != source_url:
             verdict = classify_source(source_url, allow_http)
         if verdict['error']:
@@ -364,12 +373,12 @@ def _prepare(config_path, daily_time, source_url, verdict=None):
     except Exception as error:
         ok = False
         messages.append({'level': 'error', 'text': str(error)})
-    if daily_time == current_time:
+    if not manual_only and daily_time == current_time:
         messages.append({'level': 'info', 'text': '启动时间未变化。'})
     if source_url == current_url:
         messages.append({'level': 'info', 'text': '图源未变化。'})
     changes = []
-    if daily_time != current_time:
+    if not manual_only and daily_time != current_time:
         changes.append(['schedule.daily_time', current_time or '', daily_time])
     if source_url != current_url:
         changes.append(['source.url', current_url or '', source_url])
@@ -377,21 +386,21 @@ def _prepare(config_path, daily_time, source_url, verdict=None):
         changes.append(['source.mode', current_source.get('mode') or '', candidate['source'].get('mode')])
     return {'ok': ok, 'messages': messages, 'changes': changes,
             'onboarding': onboarding,
-            'needs_install': onboarding or daily_time != current_time,
+            'needs_install': not manual_only and (onboarding or daily_time != current_time),
             'candidate': candidate if ok else None}
 
 
-def preview_changes(config_path, daily_time, source_url):
-    prepared = _prepare(config_path, daily_time, source_url)
+def preview_changes(config_path, daily_time, source_url, *, manual_only=False):
+    prepared = _prepare(config_path, daily_time, source_url, manual_only=manual_only)
     prepared.pop('candidate', None)
     return prepared
 
 
-def check_preview(config_path, daily_time, source_url):
+def check_preview(config_path, daily_time, source_url, *, manual_only=False):
     """Combine a one-off source check with a read-only draft preview."""
     config, _, _ = _ui_config(config_path)
     verdict = classify_source(source_url, bool(config.get('http', {}).get('allow_http')))
-    prepared = _prepare(config_path, daily_time, source_url, verdict=verdict)
+    prepared = _prepare(config_path, daily_time, source_url, verdict=verdict, manual_only=manual_only)
     source_error = verdict.get('error')
     if not source_error and verdict.get('kind') != 'manifest':
         source_error = ('这是图片直链，不是清单。页面只支持 JSON 清单图源；'
@@ -423,16 +432,23 @@ def _atomic_write(path, text, mode=CONFIG_MODE, create_only=False):
         if create_only:
             # link publishes the complete fsynced file atomically, but unlike
             # replace refuses every occupied target (including dangling links).
-            os.link(temporary, path)
+            if os.name == 'nt':
+                os.rename(temporary, path)  # Windows rename is atomic and refuses overwrite
+            else:
+                os.link(temporary, path)
             published = True
-            temporary.unlink()
+            if os.name != 'nt':
+                temporary.unlink()
         else:
             os.replace(temporary, path)
-        directory = os.open(path.parent, os.O_RDONLY)
-        try:
-            os.fsync(directory)
-        finally:
-            os.close(directory)
+        if os.name != 'nt':
+            # The Windows CRT cannot open a directory this way. The file data
+            # was flushed above before the same-volume publication.
+            directory = os.open(path.parent, os.O_RDONLY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
     except BaseException:
         if published:
             try:
@@ -466,7 +482,7 @@ def _backup(config_path, original_text):
     raise RuntimeError('could not create a unique backup')
 
 
-def apply_changes(config_path, daily_time, source_url, create_only=False):
+def apply_changes(config_path, daily_time, source_url, create_only=False, *, manual_only=False):
     """Serialised: validate, back up, write atomically, re-read, reinstall, else restore."""
     config_path = pathlib.Path(config_path)
     # Classify before taking the write lock: a slow source must not block other writers.
@@ -475,10 +491,13 @@ def apply_changes(config_path, daily_time, source_url, create_only=False):
             raise ValueError('configuration already exists; refresh settings before applying')
         current, _, onboarding = _ui_config(config_path)
     verdict = None
-    if onboarding or source_url != current.get('source', {}).get('url'):
+    if (onboarding or source_url != current.get('source', {}).get('url')
+            or (manual_only and current.get('source', {}).get('mode', 'manifest') != 'manifest')):
         verdict = classify_source(source_url, bool(current.get('http', {}).get('allow_http')))
     with _WRITE_LOCK:
-        prepared = _prepare(config_path, daily_time, source_url, verdict=verdict)
+        if create_only and os.path.lexists(config_path):
+            raise ValueError('configuration already exists; refresh settings before applying')
+        prepared = _prepare(config_path, daily_time, source_url, verdict=verdict, manual_only=manual_only)
         if not prepared['ok']:
             raise ValueError('; '.join(m['text'] for m in prepared['messages'] if m['level'] == 'error'))
         if onboarding:
@@ -490,12 +509,14 @@ def apply_changes(config_path, daily_time, source_url, create_only=False):
                 raise ValueError('configuration already exists; refresh settings before applying') from None
             try:
                 reloaded, _ = load_config(config_path)
-                if (reloaded['schedule']['daily_time'] != daily_time
+                if ((not manual_only and reloaded['schedule']['daily_time'] != daily_time)
                         or reloaded['source']['url'] != source_url):
                     raise ValueError('written configuration did not read back as expected')
             except Exception:
                 config_path.unlink(missing_ok=True)
                 raise
+            if manual_only:
+                return {'ok': True, 'backup': None, 'install': None, 'changes': prepared['changes']}
             try:
                 install = _run_cli(config_path, 'install')
             except Exception as error:
@@ -536,7 +557,7 @@ def apply_changes(config_path, daily_time, source_url, create_only=False):
         _atomic_write(config_path, json.dumps(prepared['candidate'], ensure_ascii=False, indent=2) + '\n')
         try:
             reloaded, _ = load_config(config_path)
-            if (reloaded['schedule']['daily_time'] != daily_time
+            if ((not manual_only and reloaded['schedule']['daily_time'] != daily_time)
                     or reloaded['source']['url'] != source_url):
                 raise ValueError('written configuration did not read back as expected')
         except Exception:
@@ -572,10 +593,48 @@ def log_tail(paths, lines):
     return '\n'.join(text.splitlines()[-lines:])
 
 
+def _run_windows_update(config_path, confirmed_source):
+    """One manual run in-process: a frozen sys.executable isn't a Python CLI."""
+    from .compatibility import installed_pillow_version, runtime_issue
+    from .errors import PaperDropError
+    from .journal import build_logger
+    from .lock import FileLock
+    from .pipeline import run_once
+    from .platforms import detect_platform
+
+    try:
+        issue = runtime_issue(sys.version_info, installed_pillow_version())
+        if issue:
+            raise PaperDropError(issue)
+        config, resolved = load_config(config_path)
+        if config['source']['url'] != confirmed_source:
+            raise PaperDropError('已保存的图源已变化，请刷新设置并重新确认。')
+        if config['source']['mode'] != 'manifest':
+            raise PaperDropError('Windows 预览的设置页只支持经过 SHA-256 校验的清单图源。')
+        paths = Paths.from_config(config, config_file=resolved)
+        with FileLock(paths.lock_file):
+            logger = build_logger(paths.log_file, max_bytes=config['log']['max_bytes'],
+                                  keep=config['log']['keep'], console=False,
+                                  logger=logging.Logger('paperdrop.windows'))
+            try:
+                result = run_once(config, paths, detect_platform(config), force=True, logger=logger)
+                ok = result.ok and result.applied
+                logger.log(logging.INFO if ok else logging.ERROR, '%s: %s', result.outcome, result.detail)
+            finally:
+                for handler in logger.handlers:
+                    handler.close()
+        return {'ok': ok, 'output': '\n'.join([result.detail, *result.warnings]),
+                'summary': 'Windows 已确认壁纸路径，请在桌面检查显示效果。' if ok else '未能确认壁纸更新。'}
+    except (OSError, PaperDropError) as error:
+        return {'ok': False, 'output': str(error), 'summary': '未能确认壁纸更新。'}
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     server_version = 'PaperDropUI'
     token: str | None = None
     config_path = pathlib.Path('.')
+    manual_only = False
+    read_only = False
 
     def _host_ok(self):
         raw = (self.headers.get('Host') or '').strip()
@@ -645,13 +704,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         try:
             if parsed.path == '/':
-                return self._send(200, page_html(self.token), 'text/html; charset=utf-8')
+                return self._send(200, page_html(self.token, manual_only=self.manual_only,
+                                                 packaged_only=self.manual_only or self.read_only),
+                                  'text/html; charset=utf-8')
             if parsed.path == '/assets/fonts/source-han-sans-cn.woff2':
                 return self._send(200, FONT_PATH.read_bytes(), 'font/woff2')
             if parsed.path == '/assets/fonts/noto-serif-sc.woff2':
                 return self._send(200, SERIF_FONT_PATH.read_bytes(), 'font/woff2')
+            if self.read_only:
+                return self._send(404, {'error': 'not found'})
             if parsed.path == '/api/status':
-                return self._send(200, status_payload(self.config_path))
+                return self._send(200, status_payload(self.config_path, manual_only=self.manual_only))
             if parsed.path == '/api/log':
                 if _ui_config(self.config_path)[2]:
                     return self._send(200, {'text': '', 'empty': True})
@@ -673,22 +736,30 @@ class Handler(http.server.BaseHTTPRequestHandler):
         query = urllib.parse.parse_qs(parsed.query)
         if not self._guard(query, post=True):
             return
+        if self.read_only:
+            return self._send(405, {'error': 'read-only preflight'})
+        if self.manual_only and parsed.path == '/api/schedule':
+            return self._send(501, {'error': 'Windows 预览仅支持手动更新，不支持定时任务。'})
         try:
             length = min(int(self.headers.get('Content-Length') or 0), MAX_BODY)
             body = json.loads(self.rfile.read(length) or b'{}')
         except (ValueError, TypeError) as error:
             return self._send(400, {'error': 'bad json: %s' % error})
         try:
+            if self.manual_only and parsed.path in ('/api/apply', '/api/run', '/api/exit'):
+                return self._windows_action(parsed.path, body)
             if parsed.path in ('/api/run', '/api/schedule'):
                 _, _, onboarding = _ui_config(self.config_path)
                 if onboarding:
                     return self._send(400, {'error': '请先检查并确认应用首次配置，再使用快捷操作。'})
             if parsed.path == '/api/check-preview':
                 return self._send(200, check_preview(self.config_path, str(body.get('daily_time') or ''),
-                                                    str(body.get('source_url') or '')))
+                                                    str(body.get('source_url') or ''),
+                                                    manual_only=self.manual_only))
             if parsed.path == '/api/preview':
                 return self._send(200, preview_changes(self.config_path, str(body.get('daily_time') or ''),
-                                                       str(body.get('source_url') or '')))
+                                                       str(body.get('source_url') or ''),
+                                                       manual_only=self.manual_only))
             if parsed.path == '/api/check':
                 config, _ = load_config(self.config_path)
                 url = str(body.get('source_url') or '')
@@ -718,12 +789,37 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self._send(500, {'error': str(error)})
         return self._send(404, {'error': 'not found'})
 
+    def _windows_action(self, path, body):
+        if not isinstance(body, dict):
+            return self._send(400, {'error': 'expected a JSON object'})
+        if not self.server.preview_action.acquire(blocking=False):
+            return self._send(409, {'error': '正在保存设置或换壁纸，请稍候。'})
+        try:
+            if self.server.preview_closing:
+                return self._send(409, {'error': '设置正在退出。'})
+            if path == '/api/exit':
+                self.server.preview_closing = True
+                try:
+                    return self._send(200, {'ok': True})
+                finally:
+                    self.server.shutdown()
+            if path == '/api/apply':
+                result = apply_changes(self.config_path, None, str(body.get('source_url') or ''),
+                                       create_only=body.get('onboarding') is True, manual_only=True)
+                return self._send(200, result)
+            if _ui_config(self.config_path)[2] or body.get('confirm') is not True:
+                return self._send(400, {'error': '请先保存已检查的配置，再确认手动换壁纸。'})
+            return self._send(200, _run_windows_update(self.config_path, body.get('source_url')))
+        finally:
+            self.server.preview_action.release()
+
     def log_message(self, format, *args):
         # The request line carries ?t=<token>; never let the token reach a terminal log.
         message = format % args
         if self.token:
             message = message.replace(self.token, '***')
-        sys.stderr.write('paperdrop ui: ' + message + '\n')
+        if sys.stderr is not None:
+            sys.stderr.write('paperdrop ui: ' + message + '\n')
 
 
 def _serve_path(config_path):
@@ -744,18 +840,38 @@ def _serve_path(config_path):
     return raw.resolve()
 
 
+def make_server(config_path, port, *, manual_only=False, read_only=False):
+    token = secrets.token_urlsafe(16)
+    handler = type('SettingsHandler', (Handler,), dict(token=token, config_path=config_path,
+                   manual_only=manual_only, read_only=read_only))
+    server = socketserver.ThreadingTCPServer(('127.0.0.1', port), handler)
+    server.daemon_threads = True
+    server.preview_action = threading.Lock()
+    server.preview_closing = False
+    return server, 'http://127.0.0.1:%d/?t=%s' % (server.server_address[1], token)
+
+
 def serve(config_path=None, port=8765, open_browser=True):
     config_path = _serve_path(config_path) if config_path else default_config_file()
     _, _, onboarding = _ui_config(config_path)  # fail fast on invalid/occupied targets
-    token = secrets.token_urlsafe(16)
-    Handler.token = token
-    Handler.config_path = config_path
+    manual_only = sys.platform == 'win32'
     try:
-        server = socketserver.ThreadingTCPServer(('127.0.0.1', port), Handler)
+        server, url = make_server(config_path, port, manual_only=manual_only)
     except OSError as error:
         raise SystemExit('paperdrop: cannot bind 127.0.0.1:%d — %s' % (port, error))
-    server.daemon_threads = True
-    url = 'http://127.0.0.1:%d/?t=%s' % (server.server_address[1], token)
+    if manual_only:
+        try:
+            if open_browser:
+                if not webbrowser.open(url):
+                    raise RuntimeError('无法打开默认浏览器，请在 Windows 设置中检查浏览器关联。')
+            elif sys.stdout is not None:
+                print('open:   %s' % url)
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.server_close()
+        return 0
     print('PaperDrop settings (local only)')
     print('config: %s' % config_path)
     if onboarding:

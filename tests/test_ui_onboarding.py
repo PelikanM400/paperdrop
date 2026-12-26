@@ -337,11 +337,13 @@ class OnboardingTests(unittest.TestCase):
         self.assertEqual(calls, [('install',)])
 
     def test_serve_keeps_a_symlinked_existing_config_and_refuses_a_dangling_one(self):
+        bound_handlers = []
+
         class StubServer:
             server_address = ('127.0.0.1', 12345)
 
             def __init__(self, address, handler):
-                self.handler = handler
+                bound_handlers.append(handler)
 
             def serve_forever(self):
                 raise KeyboardInterrupt
@@ -357,7 +359,7 @@ class OnboardingTests(unittest.TestCase):
                 mock.patch.object(ui, '_run_cli') as run, \
                 contextlib.redirect_stdout(io.StringIO()):
             ui.serve(link, port=0, open_browser=False)
-        self.assertEqual(ui.Handler.config_path, real.resolve())
+        self.assertEqual([handler.config_path for handler in bound_handlers], [real.resolve()])
         run.assert_not_called()
 
         dangling = self.root_path / 'dangling.json'

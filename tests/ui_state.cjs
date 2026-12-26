@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-function setup(onboarding = false) {
+function setup(onboarding = false, manual = false) {
   const html = fs.readFileSync(process.env.PAPERDROP_UI_HTML || path.join(__dirname, '../src/paperdrop/assets/ui.html'), 'utf8');
   class Element {
     constructor(tag, attrs = '') {
@@ -39,9 +39,12 @@ function setup(onboarding = false) {
   const requests = [];
   const status = {onboarding, version: 'test', config_path: '/fixture/config.json', platform: 'test',
     source: {url: 'https://fixture.invalid/a.json'}, schedule: {daily_time: '07:35'}, schedule_state: '已启用'};
+  if (manual) delete status.schedule;
+  const documentElement = new Element('html');
+  if (manual) documentElement.dataset.uiMode = 'windows-preview';
   const sandbox = {URLSearchParams, location: {search: '?t=test'}, confirm: () => true,
     setTimeout: () => 0, localStorage: {getItem: () => null, setItem() {}},
-    document: {documentElement: new Element('html'), getElementById: id => ids[id],
+    document: {documentElement, getElementById: id => ids[id],
       querySelectorAll: selector => elements.filter(e => selector.split(',').some(s => {
         s = s.trim();
         if (s === '[data-zh][data-en]') return e.dataset.zh !== undefined && e.dataset.en !== undefined;
@@ -255,4 +258,40 @@ test('failed first-run check never enables Apply or quick actions', async () => 
   assert.equal(ui.snapshot().disabled, true);
   assert.equal(ui.snapshot().preview, null);
   assert.equal(ui.ids.resume.disabled, true);
+});
+
+test('Windows preview saves without scheduling and confirms manual update separately', async () => {
+  const ui = setup(true, true);
+  assert.equal(ui.ids.update.disabled, true);
+  const check = beginCheck(ui);
+  assert.deepEqual(JSON.parse(check.request.options.body), {source_url: ui.status.source.url});
+  check.request.respond({...firstCheck, needs_install: false});
+  await check.done;
+  assert.doesNotMatch(ui.ids['result-body'].innerHTML, /定时/);
+
+  const saving = ui.run(`$('apply').onclick()`);
+  const save = ui.requests.at(-1);
+  assert.match(save.url, /^\/api\/apply/);
+  assert.deepEqual(JSON.parse(save.options.body), {source_url: ui.status.source.url, onboarding: true});
+  save.respond({ok: true, install: null});
+  await new Promise(setImmediate);
+  ui.requests.at(-1).respond({...ui.status, onboarding: false});
+  await saving;
+  assert.equal(ui.ids.update.disabled, false);
+  assert.equal(ui.requests.filter(request => request.url.startsWith('/api/run')).length, 0);
+
+  ui.run(`confirm=()=>false`);
+  const count = ui.requests.length;
+  for (const id of ['run', 'pause', 'resume', 'update']) await ui.run(`$('${id}').onclick()`);
+  assert.equal(ui.requests.length, count);
+  ui.run(`confirm=()=>true`);
+  const updating = ui.run(`$('update').onclick()`);
+  const update = ui.requests.at(-1);
+  assert.match(update.url, /^\/api\/run/);
+  assert.deepEqual(JSON.parse(update.options.body), {confirm: true, source_url: ui.status.source.url});
+  update.respond({ok: false, summary: 'Windows rejected the wallpaper'});
+  await new Promise(setImmediate);
+  ui.requests.at(-1).respond({...ui.status, onboarding: false});
+  await updating;
+  assert.match(ui.ids['result-body'].innerHTML, /class="bad".*Windows rejected/);
 });

@@ -6,6 +6,7 @@ ignored. Keys whose name starts with ``_`` are treated as comments.
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import urllib.parse
 
@@ -36,6 +37,15 @@ SCHEMA = {
 
 MODES = ('manifest', 'image')
 SCALINGS = ('fill',)
+
+
+def _platform_config(defaults):
+    if os.name != 'nt':
+        return defaults
+    from .paths import windows_app_dir
+    base = windows_app_dir()
+    return dict(defaults, cache_dir=str(base / 'cache'), state_file=str(base / 'state.json'),
+                log=dict(defaults['log'], path=str(base / 'paperdrop.log')))
 
 
 def _merge(defaults, given, path=''):
@@ -74,7 +84,7 @@ def validate(config):
     """Return a validated copy of a full config mapping."""
     if not isinstance(config, dict):
         raise ConfigError('Configuration must be a JSON object.')
-    merged = _merge(SCHEMA, config)
+    merged = _merge(_platform_config(SCHEMA), config)
     source = merged['source']
     if source['mode'] not in MODES:
         raise ConfigError('source.mode must be one of: %s.' % ', '.join(MODES))
@@ -138,8 +148,11 @@ def validate(config):
 
 def load_config(path=None):
     """Load and validate a config file. Missing file is an error with guidance."""
-    from .paths import default_config_file
-    path = pathlib.Path(path) if path else default_config_file()
+    from .paths import _absolute_user_path, default_config_file, windows_app_dir
+    if path and os.name == 'nt':
+        path = _absolute_user_path(path, windows_app_dir())
+    else:
+        path = pathlib.Path(path) if path else default_config_file()
     if not path.is_file():
         raise ConfigError(
             'No configuration file at %s.\n'
@@ -157,7 +170,7 @@ def load_config(path=None):
 
 def example_config():
     """A commented example, used by `paperdrop --print-example-config`."""
-    return {
+    example = {
         '_comment': 'PaperDrop configuration. Paths are user-scoped; ~ expands.',
         '_comment_source': ('mode=manifest reads a JSON manifest (recommended: it carries a '
                             'sha256, so an unchanged image is never re-downloaded). '
@@ -213,6 +226,11 @@ def example_config():
                      'watch_screen_changes': True, 'catch_up_interval_minutes': 60,
                      'screen_poll_seconds': 30},
     }
+    if os.name == 'nt':
+        example['_comment_schedule'] = 'Ignored by Windows Preview; updates are manual only.'
+        example['_comment_apply'] = ('Windows Preview keeps the Windows desktop style. '
+                                     'confirm_attempts/confirm_delay_seconds control readback.')
+    return _platform_config(example)
 
 
 def normalized_paths(config):

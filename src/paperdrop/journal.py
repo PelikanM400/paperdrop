@@ -48,8 +48,8 @@ def shrink_file(path, limit, keep=None):
     return size
 
 
-def build_logger(log_path=None, max_bytes=262144, keep=2, verbose=False, console=True):
-    logger = logging.getLogger(LOGGER_NAME)
+def build_logger(log_path=None, max_bytes=262144, keep=2, verbose=False, console=True, logger=None):
+    logger = logger if logger is not None else logging.getLogger(LOGGER_NAME)
     logger.setLevel(logging.DEBUG)
     for stale in list(logger.handlers):
         logger.removeHandler(stale)

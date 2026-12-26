@@ -18,6 +18,9 @@ def detect_platform(config=None, environ=None, which=None):
     if sys.platform == 'darwin':
         from .macos import MacOS
         return MacOS(config=config)
+    if sys.platform == 'win32':
+        from .windows import Windows
+        return Windows(config=config)
     from .xfce import Xfce, xfconf_available
     if xfconf_available(which=which):
         return Xfce(config=config, environ=environ)

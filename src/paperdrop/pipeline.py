@@ -117,7 +117,8 @@ def _display_matches(platform, expected_path):
         return False, 'could not read the desktop state: %s' % error
     if not applied:
         return False, 'the desktop did not report a wallpaper'
-    if str(applied) != expected:
+    path_match = getattr(platform, 'wallpaper_paths_match', None)
+    if not (path_match(applied, expected) if path_match else str(applied) == expected):
         return False, 'the desktop shows %s' % applied
     return True, 'the desktop shows the cached image'
 

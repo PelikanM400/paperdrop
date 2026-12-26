@@ -33,12 +33,15 @@ EPILOG = ("PaperDrop ships no images and publishes nothing. Configure a public m
 
 
 def build_parser():
-    parser = argparse.ArgumentParser(prog='paperdrop', description='Daily wallpaper client '
-                                     'for macOS and Linux (Xfce).', epilog=EPILOG)
+    windows = sys.platform == 'win32'
+    description = ('Windows Preview: manual wallpaper changes only.' if windows else
+                   'Daily wallpaper client for macOS and Linux (Xfce).')
+    parser = argparse.ArgumentParser(prog='paperdrop', description=description, epilog=EPILOG)
     parser.add_argument('--version', action='version', version='paperdrop ' + __version__)
     parser.add_argument('--config', metavar='PATH',
                         help='config file (default: %s, or $%s)' %
-                             ('~/.config/paperdrop/config.json', ENV_CONFIG))
+                             (r'%%LOCALAPPDATA%%\PaperDrop\config.json' if windows else
+                              '~/.config/paperdrop/config.json', ENV_CONFIG))
     parser.add_argument('--verbose', action='store_true', help='more detail in the log')
     parser.add_argument('--json', action='store_true', help='machine-readable output')
     parser.add_argument('--print-example-config', action='store_true',
@@ -163,6 +166,16 @@ def main(argv=None):
         parser.print_help()
         return 0
 
+    if sys.platform == 'win32' and command in {
+            'install', 'uninstall', 'pause', 'resume', 'watch', 'upgrade', 'apply-cached'}:
+        from .platforms.windows import MANUAL_ONLY
+        message = '%s is unavailable in the Windows Preview. %s' % (command, MANUAL_ONLY)
+        if args.json:
+            _json({'ok': False, 'error': message})
+        else:
+            print('paperdrop: ' + message, file=sys.stderr)
+        return 1
+
     # Keep diagnosis and non-image maintenance usable on older environments.
     # Commands that fetch, inspect or apply images fail closed; `upgrade` has its
     # own pre-network check so users get the reinstall instruction.
@@ -254,7 +267,7 @@ def _run(args, config, paths):
             _json({'outcome': 'busy', 'detail': str(error)})
         else:
             _print('another PaperDrop run is in progress; nothing to do')
-        return 0
+        return 1 if sys.platform == 'win32' else 0
     try:
         platform = _platform(config)
         result = run_once(config, paths, platform, force=force, check_only=check_only, logger=LOG)
@@ -295,7 +308,8 @@ def _status(args, config, paths):
         'last_attempt': state.last_attempt,
         'platform': platform.name,
         'desktop': platform.status_lines(),
-        'scheduler': {'daily_time': config['schedule']['daily_time']},
+        'scheduler': ({'supported': False} if sys.platform == 'win32' else
+                      {'daily_time': config['schedule']['daily_time']}),
     }
     if args.json:
         _json(payload)
