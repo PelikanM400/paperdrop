@@ -5,6 +5,7 @@ Use these guides for prerequisites, native components, scheduling and troublesho
 
 README 只保留安装入口和四个常用命令；环境准备、原生组件、定时与故障处理放在这里。
 
+- [Windows 11 x64 installer and settings / Windows 11 x64 安装与设置](../windows/README.md)
 - [Homebrew install, upgrade, migration and removal](homebrew.md)
 - [macOS pipx/source setup and native helper](install-macos.md)
 - [Linux Xfce setup](install-linux-xfce.md)
@@ -16,10 +17,15 @@ README 只保留安装入口和四个常用命令；环境准备、原生组件�
 
 ## pipx alternative / pipx 备用安装
 
-For a new install, use a supported interpreter:
+This section covers macOS and Linux Xfce. Windows users should use the
+[graphical installer](../windows/README.md) instead.
+以下适用于 macOS 和 Linux Xfce；Windows 用户请使用[图形安装器](../windows/README.md)。
+
+After the [v0.3.6 pre-release](https://github.com/PelikanM400/paperdrop/releases/tag/v0.3.6)
+lists the wheel, use a supported interpreter for a new install:
 
 ```bash
-pipx install --python python3.11 https://github.com/PelikanM400/paperdrop/releases/download/v0.3.5/paperdrop-0.3.5-py3-none-any.whl
+pipx install --python python3.11 https://github.com/PelikanM400/paperdrop/releases/download/v0.3.6/paperdrop-0.3.6-py3-none-any.whl
 pipx ensurepath
 ```
 
@@ -29,20 +35,27 @@ first, then install the new wheel (which resolves Pillow 13.0.0+):
 
 ```bash
 pipx reinstall paperdrop --python python3.11
-pipx install --force --python python3.11 https://github.com/PelikanM400/paperdrop/releases/download/v0.3.5/paperdrop-0.3.5-py3-none-any.whl
+pipx install --force --python python3.11 https://github.com/PelikanM400/paperdrop/releases/download/v0.3.6/paperdrop-0.3.6-py3-none-any.whl
 ```
 
 `pipx reinstall` keeps the same environment name/path and does not change
 PaperDrop's configuration or schedule; it reinstalls the currently installed
 PaperDrop version with Python 3.11. The following command replaces that version
-with 0.3.5. If `python3.11` is not found, install Python 3.11 or newer first and
+with 0.3.6. If `python3.11` is not found, install Python 3.11 or newer first and
 use its actual executable name/path. The old `paperdrop upgrade` command may stop
 before checking releases when its current Python/Pillow is below the security
 floor, so use the manual sequence above. Do not use pipx to overwrite a Brew
-installation. The Homebrew tap still points to 0.3.4; 0.3.5 is not available through
-Homebrew until the tap is updated separately.
+installation. The [Homebrew tap](https://github.com/PelikanM400/homebrew-tap)
+packages 0.3.5 and is not being updated for v0.3.6. If the new wheel is not yet
+published, use the [v0.3.5 release](https://github.com/PelikanM400/paperdrop/releases/tag/v0.3.5).
+
+上面的 pipx 示例须等 v0.3.6 wheel 公开后使用；也可继续用[已发布的 v0.3.5](https://github.com/PelikanM400/paperdrop/releases/tag/v0.3.5)。Homebrew tap 提供 0.3.5，本次不随 v0.3.6 更新。
 
 ## First-time configuration
+
+For the Windows installer, use the Start menu and the settings page as described
+in the [Windows guide](../windows/README.md); the terminal instructions below
+are for macOS and Linux Xfce.
 
 After installing the package, open a new terminal (run `pipx ensurepath` first if
 `paperdrop` is not found) and run `paperdrop install`. `paperdrop ui` also opens

@@ -1,45 +1,59 @@
-# PaperDrop Windows 11 x64 内测
+# PaperDrop on Windows 11 x64 / Windows 11 x64 安装指南
 
-这是独立的 Windows 预览版，不是 v0.3.5 正式发行。只测试手动换图，不提供每日自动换图或计划任务。不需要另外安装 Python。
+**v0.3.6 GitHub pre-release / GitHub 预发布版** · [中文](#安装与使用) · [English](#install-and-use)
 
-## 同事怎么安装和测试
+## Install and use
 
-1. 从内测负责人取得 `PaperDrop-Setup-Preview-win-x64.exe` 和同一份构建的 `SHA256SUMS`。如需核对，在下载目录打开 PowerShell，运行 `Get-FileHash .\PaperDrop-Setup-Preview-win-x64.exe -Algorithm SHA256`，与 `SHA256SUMS` 中的值比对（大小写无关）。不一致就不要安装。
-2. 双击安装程序，按提示安装到当前用户。安装器**没有代码签名**，SmartScreen 可能拦截或提示未知发布者；如果无法验证来源，或电脑的组织策略禁止运行，请停止并联系负责人，不要关闭或更改系统安全设置。应用安装无需管理员权限；安装完成不会自动运行程序，也不会改壁纸。
-3. 安装完成后从「开始」菜单打开 **PaperDrop Preview**，设置页应在默认浏览器里打开。使用内测负责人提供的**公开壁纸清单地址**，按页面提示先检查清单，再确认保存；随后单独确认一次手动换图，看看 Windows 桌面是否真的换了图。反馈时请遮住带凭据的地址、浏览器地址栏令牌和私有图片。
-4. 如需卸载，先在网页上点「退出设置」，再关闭该网页。然后打开「设置 → 应用 → 已安装的应用 → PaperDrop Preview → 卸载」。卸载移除程序和开始菜单入口，不删除用户配置，也不会自动恢复旧壁纸。要恢复之前的壁纸，请在「设置 → 个性化 → 背景」选择之前的图片。
+1. Download [PaperDrop-Setup-win-x64.exe](https://github.com/PelikanM400/paperdrop/releases/download/v0.3.6/PaperDrop-Setup-win-x64.exe) from the [v0.3.6 release page](https://github.com/PelikanM400/paperdrop/releases/tag/v0.3.6). If the release or asset is not listed yet, wait for publication. Run the installer for your own Windows account. It bundles its runtime and does not require administrator access, a separate Python installation or a command line.
+2. The installer is **unsigned**. If SmartScreen or your organization's policy blocks it, stop and check with your IT team or the release maintainer. Do not turn off protections or change policy to install it.
+3. Open the PaperDrop entry in the **Start** menu. Settings open in your default browser and run locally. Choose and check a public wallpaper manifest; confirm before saving. To change the wallpaper now, use the manual update action and confirm, then check the actual Windows desktop.
+4. For daily changes, choose a time and explicitly confirm to enable the schedule. Installing does not change your wallpaper or enable any scheduled task. An upgrade from the manual-only Windows preview keeps your settings but does not turn on scheduling: you still need to choose a time and confirm.
 
-报问题时请附 Windows 版本、安装器 SHA-256、操作步骤和错误消息（敏感信息先遮盖）。如果浏览器或内测图源无法访问，请单独说明；构建验证不代表图源、桌面使用效果或单位策略已通过。
+### Schedule and uninstall
 
-## 维护者：构建与取件
+- PaperDrop runs the daily task in your Windows account. If the scheduled check was missed, signing in to **the same account** can trigger a catch-up check, but not before the configured time. PaperDrop does not wake your PC. A check need not change the desktop if the current wallpaper is already up to date.
+- To change the daily time, edit it in Settings and confirm. Pause or resume the schedule there as well. A paused schedule stays paused after a restart; resume it explicitly to run automatically again. Manual updates are still available.
+- Use **Exit settings** in the page before closing the browser tab. To uninstall, open **Settings → Apps → Installed apps**, find PaperDrop, then select **Uninstall**. This removes the app, its Start menu entry and its scheduled task for your account. It keeps your PaperDrop configuration and does not restore the previous wallpaper. To change the wallpaper yourself, use **Settings → Personalization → Background**.
 
-先将 Windows 应用及 `windows/preview_entry.py` 的提交、打包提交集成到 `windows-exe-preview` 分支。以下命令由有权限的维护者在获准触发后执行；`origin` 必须是获准用于测试的 GitHub 仓库。需要限制下载范围时用授权的私有仓库；公开仓库上的 Actions 产物不等于私密分发。
+## 安装与使用
 
-```bash
-# 在集成仓库、完成集成后（需要 git 和已登录的 gh）
-git switch windows-exe-preview
-sha=$(git rev-parse HEAD)
-git push origin HEAD:refs/heads/windows-exe-preview
+1. 从 [GitHub v0.3.6 发布页](https://github.com/PelikanM400/paperdrop/releases/tag/v0.3.6)下载 [PaperDrop-Setup-win-x64.exe](https://github.com/PelikanM400/paperdrop/releases/download/v0.3.6/PaperDrop-Setup-win-x64.exe)。如果发布页或附件尚未出现，请等正式公开后再下载。双击安装到当前 Windows 账户；安装器自带运行环境，不需要管理员权限、另装 Python 或运行命令行。
+2. 安装器**未签名**。如果 SmartScreen 或组织策略阻止运行，请停止并联系 IT 或发布负责人，不要为了安装而关闭防护或更改组织策略。
+3. 在「开始」菜单打开 PaperDrop；本机设置页会在默认浏览器打开。选择公开壁纸清单，先检查，再确认保存。如需立即换图，在设置页发起并确认手动换图，然后查看 Windows 桌面是否真的换了图。
+4. 需要每日换图时，在设置页选择时间并确认启用。安装不会更换壁纸，也不会启用任何定时任务。从仅支持手动换图的 Windows 预览版升级会保留配置，但不会自动开启定时；仍须选时间并确认。
 
-gh run list --workflow windows-preview.yml --branch windows-exe-preview --event push \
-  --commit "$sha" --limit 5
-# 从上面的列表取得本次提交的 Run ID（若工作流尚未出现在列表中，稍后重跑查询）
-run_id=$(gh run list --workflow windows-preview.yml --branch windows-exe-preview --event push \
-  --commit "$sha" --limit 1 --json databaseId --jq '.[0].databaseId')
-test -n "$run_id" && gh run watch "$run_id" --exit-status && \
-  gh run download "$run_id" --name paperdrop-windows-exe-preview --dir "windows-preview-$run_id"
-```
+### 定时与卸载
 
-指定分支的 push 足以触发。只有工作流已存在于默认分支时，GitHub 才允许手动触发：`gh workflow run windows-preview.yml --ref windows-exe-preview`。不要为内测单独把工作流推到默认分支。产物在成功的工作流运行页面底部 **Artifacts** 下，有效期 14 天，不生成 Release 或标签。先核对 `build-info.json` / `verification.json` 的提交和 SHA-256，再把 EXE、`SHA256SUMS` 发给同事。
+- 每日任务以当前 Windows 账户运行。错过当日定时检查时，由**同一账户**登录可触发补检，不会早于设置的时间。PaperDrop 不会唤醒电脑。如果桌面已是当天的壁纸，检查不一定会换图。
+- 在设置页改时间并确认，也可暂停或恢复定时。重启后仍保持暂停，须主动恢复才会再自动执行。暂停时仍可手动换图。
+- 在网页点「退出设置」再关闭网页。卸载时打开「设置 → 应用 → 已安装的应用」，找到 PaperDrop 后选择「卸载」。这会移除程序、开始菜单入口和此账户的 PaperDrop 定时任务，保留用户配置，不会恢复旧壁纸。若要自行换回，请到「设置 → 个性化 → 背景」选择原来的图片。
+
+## Windows 11 acceptance / 真机验收
+
+At the time these notes were written, Windows installer CI had not run on the v0.3.6 candidate. The older manual-preview build does not verify this release. The following checks on an interactive Windows 11 x64 PC remain pending, including a real daily trigger and a visible desktop change. CI on a Windows Server runner does not establish these results or policy compatibility.
+
+编写本文时，v0.3.6 新候选尚未在 Windows 安装器 CI 实跑；旧手动预览的构建不能验证这版。以下 Windows 11 x64 真机项目仍待同事检查，包括到点自动触发及桌面实际显示。Windows Server 运行器的 CI 也不能代替这些结果或证明符合组织策略。
+
+- Open Settings from Start. Confirm that install/upgrade neither changes the desktop nor enables a task. Confirm a manual change and inspect the desktop. / 从「开始」打开设置，检查安装或升级不换图、不启用定时；确认一次手动换图，再观察桌面。
+- Confirm a daily schedule and wait for it to fire. Miss a run while signed out, then test same-account sign-in before and after the configured time; check that the task does not wake the PC. / 确认定时并等待到点自动触发；测试错过一次后设置时间前后的同账户登录，确认任务不会唤醒电脑。
+- Edit the time, pause, restart and confirm it stays paused; resume and check the next run. Uninstall and check that the corresponding task is gone, configuration remains and the wallpaper is unchanged. / 改时间、暂停、重启并确认未恢复；恢复后检查下一次运行。卸载后确认对应任务已去除、配置保留且壁纸不变。
+
+Report the Windows version, installer version or SHA-256 (if available), steps and exact error. Redact any credentials, browser address-bar tokens and private images. / 反馈请附 Windows 版本、安装器版本或 SHA-256（如有）、步骤和错误原文；遮盖凭据、浏览器地址栏令牌和私有图片。
+
+## 维护者：构建与取件 / Maintainers
+
+只有经授权的维护者才触发构建和发布。仓库的 `.github/workflows/windows-preview.yml` 使用 `windows-exe-preview` 分支与 `windows-2025` x64 运行器。授权推送后，按**候选提交**查找运行并等待成功，再从运行页面的 **Artifacts** 取件。只有工作流已在默认分支时，才可用 `gh workflow run windows-preview.yml --ref windows-exe-preview` 手动触发。Actions 产物与 GitHub Release 是不同渠道；公开仓库的 Actions 产物不是私密分发，工作流不会自动发版。源码包包含构建和验证脚本，不包含工作流或 CI 产物；构建应使用干净的 Git 检出，以便记录候选提交。
 
 本地 Windows 构建需要 Windows 11 x64、x64 PowerShell、Git、常规 CPython 3.14.11 x64 和联网访问 PyPI / GitHub 的权限。运行：
 
 ```powershell
 .\windows\Build-Preview.ps1
-# 仅在没有现有 PaperDrop Preview 的一次性 Windows 用户/机器上运行：
+# 只在没有现有 PaperDrop 安装的一次性 Windows 用户或机器上运行：
 .\windows\Test-PreviewInstaller.ps1
 ```
 
-默认输出 `dist/windows-preview`；重建时指定一个新的空 `-OutputDirectory`，验证时传同一参数。脚本锁定全部构建用 wheel 的版本、SHA-256 和 Inno Setup 7.1.1 下载校验值。自动引导编译器安装可能需要构建机管理员权限，和测试版应用安装权限无关。已有可信的 Inno Setup 7.1.1 时可用 `-IsccPath 'C:\…\ISCC.exe'`。可复现的是构建流程和依赖，不保证不同机器生成的 EXE 逐字节相同。
+默认输出 `dist/windows-preview`；重建时指定一个新的空 `-OutputDirectory`，验证时传同一参数。脚本锁定构建用 wheel 的版本、SHA-256 与 Inno Setup 7.1.1 下载校验值。自动引导编译器安装可能需要构建机管理员权限；这和应用安装权限无关。已有可信的 Inno Setup 7.1.1 时可用 `-IsccPath 'C:\…\ISCC.exe'`。这固定了构建输入和流程，不保证不同机器生成逐字节相同的 EXE。
 
-CI 使用 `windows-2025` x64 运行器，在隔离路径真实安装并执行安装后的 `PaperDrop.exe --smoke-report <绝对路径>`，读回报告和快捷方式，最后卸载并检查文件、快捷方式及注册表项已移除。`verification.json`、`smoke-report.json`、`install.log`、`uninstall.log` 随成功构建保留；这不代替 Windows 11 同事的浏览器和壁纸手动测试。
+在干净运行器上验证候选：检查安装后的 `PaperDrop.exe --smoke-report <绝对路径>` 的退出状态与报告、开始菜单快捷方式、卸载清理，并核对 `build-info.json` / `verification.json` 中的提交和安装器 SHA-256。
+
+公开安装器附件名为 `PaperDrop-Setup-win-x64.exe`。同一标签还应提供对应的 Python wheel 和源码包，避免现有 pipx 安装选中较新标签后找不到 wheel。确保一份 `SHA256SUMS` 写入所有最终附件文件名，且校验值匹配实际发布的字节。不要随 Release 附上 CI 元数据、日志或私有测试资料。发布后应匿名读回预发布标签及附件并核对哈希；未完成这些验证前不要把它们写成通过。

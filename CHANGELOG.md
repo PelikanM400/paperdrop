@@ -4,6 +4,32 @@ All notable changes to PaperDrop are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions use
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.6] — 2026-12-26
+
+GitHub pre-release for Windows 11 x64. The public installer asset is
+`PaperDrop-Setup-win-x64.exe`. The Homebrew tap continues to package 0.3.5.
+Windows 11 desktop and real scheduled-run acceptance remain pending; a packaging
+or CI smoke test is not evidence of either.
+
+### Added
+- Per-user Windows installer with a bundled runtime and a Start menu entry for
+  the browser settings. The installer is unsigned; do not bypass SmartScreen
+  or organizational policy if it is blocked.
+- Manual wallpaper changes and an opt-in daily schedule in Windows settings.
+  The same user can get a missed-run check at login, no earlier than the
+  configured time. The task does not wake the PC. Users can change the time,
+  pause and resume; a pause survives restarting Windows.
+
+### Changed
+- Installing or upgrading from the manual-only Windows preview does not change
+  the wallpaper or enable scheduling. Choose a time and confirm in settings to
+  activate the schedule.
+- Windows uninstallation removes PaperDrop's task and application, keeps user
+  configuration, and does not restore the previous wallpaper.
+- The source distribution includes the Windows build and smoke-test sources.
+
+See the [Windows guide](windows/README.md) for installation and limitations.
+
 ## [0.3.5] — 2026-12-24
 
 Still a pre-release. The minimum runtime is Python 3.11 and Pillow 13.0.0.
@@ -11,8 +37,7 @@ Older or unverifiable Pillow installations stop before PaperDrop handles remote
 images; `doctor` remains available and explains the requirement. Existing
 configuration and scheduled jobs are preserved. pipx users should reinstall this
 release with a supported Python so pip installs the required Pillow. The Homebrew
-tap still points to 0.3.4; 0.3.5 is not available through Homebrew until the tap is
-updated separately.
+tap initially remained on 0.3.4; it was later updated separately to 0.3.5.
 
 ### Security
 - Require Pillow 13.0.0+ and Python 3.11+ before operational commands, and check

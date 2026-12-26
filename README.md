@@ -7,6 +7,16 @@ PaperDrop downloads, verifies and applies the image for you. No account or API k
 
 ## Install and configure
 
+### Windows 11 x64 (v0.3.6 pre-release)
+
+Download [PaperDrop-Setup-win-x64.exe](https://github.com/PelikanM400/paperdrop/releases/download/v0.3.6/PaperDrop-Setup-win-x64.exe) from the [v0.3.6 GitHub pre-release](https://github.com/PelikanM400/paperdrop/releases/tag/v0.3.6), run it, then open PaperDrop from the Start menu. No separate Python installation or command line is needed.
+
+Installing does not change your wallpaper or enable a schedule. Use Settings to change it manually, or choose a daily time and confirm to enable automatic changes. You still need to choose a time and confirm after upgrading from the manual preview. If a run was missed, the same account can get a catch-up check at sign-in, no earlier than the configured time; it does not wake the PC. You can change the time or pause and resume; a pause survives restart. Uninstall removes PaperDrop's task for your account, keeps your settings and does not restore the previous wallpaper.
+
+The installer is unsigned. If SmartScreen or your organization's policy blocks it, stop; do not turn off protections. See the [Windows guide](windows/README.md). Real scheduled runs and visible desktop results on a Windows 11 tester's PC still need verification.
+
+### macOS and Linux (Xfce)
+
 With Homebrew available:
 
 ```bash
@@ -19,10 +29,12 @@ Nothing is enabled before you confirm. The macOS helper is built during Brew ins
 See the [Homebrew guide](docs/homebrew.md) for requirements, migration and removal;
 [pipx and other setup methods](docs/README.md) remain available.
 
-The Homebrew tap still points to 0.3.4; PaperDrop 0.3.5 is not available through
-Homebrew until the tap is updated separately.
+The [Homebrew tap](https://github.com/PelikanM400/homebrew-tap) packages 0.3.5;
+it is not being updated for v0.3.6.
 
 ## Everyday commands
+
+For macOS and Linux Xfce:
 
 | Command | Purpose |
 |---|---|
@@ -55,6 +67,16 @@ PaperDrop includes no wallpaper images; remote image rights remain with their ow
 
 ## 安装与首次设置
 
+### Windows 11 x64（v0.3.6 预发布版）
+
+从 [GitHub v0.3.6 预发布页](https://github.com/PelikanM400/paperdrop/releases/tag/v0.3.6)下载 [PaperDrop-Setup-win-x64.exe](https://github.com/PelikanM400/paperdrop/releases/download/v0.3.6/PaperDrop-Setup-win-x64.exe)，双击安装，再从「开始」菜单打开 PaperDrop。不用另装 Python，也不用命令行。
+
+安装不会更换壁纸或启用定时。可在设置页手动换图，也可选择每日时间并确认启用自动换图；从仅支持手动换图的预览版升级后，仍须选时间并确认。错过时，同一账户登录可补检，不早于设置的时间，也不唤醒电脑。时间可调整，定时可暂停或恢复；暂停后重启仍停。卸载会移除此账户的 PaperDrop 定时任务，保留配置，不恢复旧壁纸。
+
+安装器未签名；如果 SmartScreen 或组织策略阻止运行，请停止，不要关闭防护。详见 [Windows 指南](windows/README.md)。真实定时触发与桌面显示效果仍待同事在 Windows 11 电脑上验证。
+
+### macOS 与 Linux（Xfce）
+
 已有 Homebrew 时运行：
 
 ```bash
@@ -64,9 +86,11 @@ brew install pelikanm400/tap/paperdrop
 然后在桌面终端运行 `paperdrop install` 打开设置页。选择图源和时间，检查后点击应用，才会启用每日更换；确认前不自动启用。macOS 原生组件在 Brew 安装时编译，无需另行手动构建。
 环境准备、旧安装迁移和卸载见 [Homebrew 指南](docs/homebrew.md)；[pipx 等安装方式](docs/README.md)继续保留。
 
-当前 Homebrew tap 仍指向 0.3.4；tap 单独更新前，Homebrew 暂时无法安装 PaperDrop 0.3.5。
+[Homebrew tap](https://github.com/PelikanM400/homebrew-tap) 提供 0.3.5，本次不随 v0.3.6 更新。
 
 ## 常用命令
+
+适用于 macOS 与 Linux Xfce：
 
 | 命令 | 作用 |
 |---|---|
@@ -79,6 +103,6 @@ Brew 安装版用 `brew upgrade pelikanm400/tap/paperdrop` 升级。pipx 版加 
 
 ## 项目说明
 
-本项目由 AI agent 构建：Hermes 会话驱动 DeepSeek，OpenAI Codex/GPT 参与部分实现与排查；作者负责需求、验收和发布决定。发布经过独立 agent 复审和匿名安装包核验。
+本项目由 AI agent 构建：Hermes 会话驱动 DeepSeek，OpenAI Codex/GPT 参与部分实现与排查；作者负责需求、验收和发布决定。发布须经过独立 agent 复审和匿名制品核验。
 
 软件采用 [MIT 许可证](LICENSE)，随包 Noto Serif SC 与思源黑体采用 SIL Open Font License。软件不附带壁纸，远程图片版权及使用许可归原权利人。

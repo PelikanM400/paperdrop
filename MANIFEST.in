@@ -4,3 +4,8 @@ recursive-include docs *.md *.txt
 recursive-include linux *.service *.timer
 recursive-include tools *.py
 recursive-include tests *.py *.json *.txt *.cjs
+# Ship public Windows build inputs, not installer outputs or CI receipts.
+include windows/README.md windows/requirements-build.txt windows/preview_entry.py
+include windows/Build-Preview.ps1 windows/Packaging-Common.ps1 windows/Test-PreviewInstaller.ps1 windows/PaperDropPreview.iss
+prune .github
+prune evidence

@@ -4,6 +4,11 @@ PaperDrop is available through the third-party `pelikanm400/tap` tap, not
 Homebrew/core. This tap packages the project's pre-releases; installation and
 command tests are distinct from real desktop/scheduler acceptance.
 
+The [tap's Formula](https://github.com/PelikanM400/homebrew-tap/blob/main/Formula/paperdrop.rb)
+packages 0.3.5 for macOS and Linux Xfce; it is not being updated for v0.3.6.
+该配方为 macOS 与 Linux Xfce 提供 0.3.5，本次不随 v0.3.6 更新。
+Windows users should use the [Windows installer / Windows 安装器](../windows/README.md).
+
 ## First installation / 首次安装
 
 1. Install Homebrew first if it is not already installed. On macOS the source
